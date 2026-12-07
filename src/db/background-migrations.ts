@@ -188,12 +188,14 @@ function startMigration(db: Database, migration: BackgroundMigration, now: numbe
     .query(`SELECT COALESCE(MAX(rowid), 0) AS end, COUNT(*) AS total FROM ${migration.table}`)
     .get() as { end: number; total: number };
   db.transaction(() => {
-    db.query(`
+    db.query(
+      `
       UPDATE cache_migrations
       SET state = 'running', end_rowid = $end, total = $total,
           started_at = $now, updated_at = $now
       WHERE name = $name AND state = 'pending'
-    `).run({ $name: migration.name, $end: end, $total: total, $now: now });
+    `,
+    ).run({ $name: migration.name, $end: end, $total: total, $now: now });
   }).immediate();
 }
 

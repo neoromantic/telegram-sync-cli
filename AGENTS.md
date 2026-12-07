@@ -22,7 +22,7 @@ Where they conflict, the project section wins.
 Use the project section's native commands for checks, offline tests and builds:
 
 - Bun: `bun run <script>` (`check`, or `lint` and `typecheck`; `test`, `test:e2e`, `build`).
-  `bun run format` formats; `check` fails on unformatted code and on lint errors.
+  `bun fmt` formats; `check` fails on unformatted code and on lint errors.
 - Python: the documented `uv run` / `uvx` commands, such as pytest, unittest and ruff.
 - Go: the documented `go` commands from `go.mod`. Do not add Bun wrappers for Python or Go.
 - Use Bun, uv or Go modules for installs. Use npm only for `npm publish` and `npm view`.
@@ -73,7 +73,7 @@ Use the project section's native commands for checks, offline tests and builds:
 - `AGENTS.md` is the canonical instruction file. `CLAUDE.md` contains only `@AGENTS.md`.
 - Files marked "managed by devkit" (this block, `SECURITY.md`, `CONTRIBUTING.md`, the PR
   template, `.gitleaks.toml`, `.github/zizmor.yml`, `renovate.json`, `lefthook.yml`, the
-  CI stub, `.oxfmtrc.jsonc`, the `.oxlintrc.devkit*.jsonc` configs and the usage telemetry
+  CI stub, the `.oxlintrc.devkit*.jsonc` configs and the usage telemetry
   clients) are synced from devkit. Change them there, not here.
 
 <!-- /devkit:agents -->
@@ -88,8 +88,8 @@ and raw access to any MTProto method. It runs on Bun and is built on
 
 ```bash
 bun run src/index.ts <command>   # run the CLI from source
-bun run check                    # format:check (oxfmt) + lint (oxlint) + typecheck + check:knip
-bun run format                   # format the repo with oxfmt
+bun run check                    # bun fmt --check + lint (oxlint) + typecheck + check:knip
+bun fmt                          # format the repo
 bun run check:knip               # Knip: unused files and dependencies, unlisted or unresolved imports
 bun run test                     # unit tests, offline, in parallel workers
 bun run test:e2e                 # CLI e2e tests, offline, in parallel workers
@@ -113,12 +113,12 @@ bun run docs:outputs             # regenerate output tables in docs/cli-commands
 - The compiled binary (70–100 MB, embedded Bun + SQLite) is never shipped in the npm tarball.
   The release workflow attaches one per target to the GitHub Release, and the Homebrew formula
   `neoromantic/tap/tg` installs it. Targets: darwin arm64/x64, linux x64/arm64, windows x64.
-- Lint and format: oxfmt and oxlint with the landmines rules, devkit's shared standard
-  (`.oxfmtrc.jsonc`, `.oxlintrc.devkit.jsonc`). This repo's exceptions go in `.oxlintrc.json`,
-  paths oxfmt must leave alone in `.prettierignore`. The landmines rules need Node >= 22.18 on
+- Lint and format: `bun fmt` and oxlint with the landmines rules, devkit's shared standard
+  (`[fmt]` in `bunfig.toml`, `.oxlintrc.devkit.jsonc`). This repo's exceptions go in `.oxlintrc.json`,
+  paths `bun fmt` must leave alone in `.prettierignore`. The landmines rules need Node >= 22.18 on
   `PATH`.
 - Git hooks: `lefthook.yml` runs `typecheck` on commit, plus devkit's shared hooks: gitleaks, the
-  privacy scan and the oxfmt/oxlint check of staged files (needs `gitleaks` on `PATH`).
+  privacy scan and the `bun fmt` and oxlint check of staged files (needs `gitleaks` on `PATH`).
 - CI: `.github/workflows/ci.yml` calls devkit's `ci-bun` (check, build, pack, test, test:e2e)
   and `hygiene` workflows. `ci-bun`'s pack step installs the npm tarball in a clean project and
   runs `tg --help` and `tg --version` with no Telegram credentials; the `binary` job compiles

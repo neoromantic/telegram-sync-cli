@@ -412,14 +412,16 @@ describe.skipIf(!SHOULD_RUN)("Smoke: tg against the real Telegram API", () => {
           ).toEqual([]);
           expect(
             cacheFile
-              .query(`
+              .query(
+                `
                 SELECT s.chat_id, s.chat_type FROM chat_sync_state s
                 WHERE s.chat_type <> 'private'
                   AND NOT EXISTS (
                     SELECT 1 FROM chats_cache c
                     WHERE c.chat_id = CAST(s.chat_id AS TEXT)
                   )
-              `)
+              `,
+              )
               .all(),
           ).toEqual([]);
         } finally {

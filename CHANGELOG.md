@@ -80,7 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tg messages search --fresh` is `INVALID_ARGS` that says search reads only the cache, instead
   of a generic unknown option.
 - A string flag's value that looks like a repeatable flag is no longer read as that flag: `tg send
-  --caption '--file=x'` sends that caption.
+--caption '--file=x'` sends that caption.
 - A cached page of history vouches for the IDs above its newest message only up to the chat's
   newest message known before the request: a fetch that Telegram answers with nothing new now
   settles the gap (`tg messages list --before 21 --fresh` below a known message 30, a chat
@@ -93,7 +93,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `tg media download` works on Windows. It failed with `EPERM: operation not permitted,
-  ftruncate` before the first request, because it truncated the partial download through a file
+ftruncate` before the first request, because it truncated the partial download through a file
   opened for appending. A resumed download keeps its whole parts as before (#233).
 
 ## [0.15.1] - 2026-11-19
@@ -315,8 +315,8 @@ read-only or to a few chats.
 
 - `tg db migrate` with the daemon stopped no longer locks other `tg` commands out of the cache: it
   ran its batches back to back, and on a big cache a command that wrote meanwhile (`tg messages
-  list` caching a page, `tg send` caching the sent message) could give up with `database is
-  locked` after 5 s. It now pauses 150 ms after each second of work, so such a write gets in
+list` caching a page, `tg send` caching the sent message) could give up with `database is
+locked` after 5 s. It now pauses 150 ms after each second of work, so such a write gets in
   within about a second; the run takes up to 15% longer (#122).
 
 ## [0.12.2] - 2026-11-17
@@ -406,7 +406,7 @@ on a big cache in milliseconds instead of seconds (#93, #118).
   index, `idx_messages_cache_newest`, is built on the first open of an existing cache (4.3 s at
   10M messages) and makes history pages about a fifth slower to write (6,639 instead of 8,420
   messages/s at 10M). `--count` joins chats and senders only for `--chat @name` or `--sender
-  @name`, so counting a common word at 10M takes 1.9 s instead of 2.9 s (#118).
+@name`, so counting a common word at 10M takes 1.9 s instead of 2.9 s (#118).
 
 ### Fixed
 
@@ -672,7 +672,7 @@ anywhere, and `--phrase` gives the old exact-phrase search (#84).
   finds messages with both words anywhere in them, not only the exact phrase;
   pass `--phrase` for the old behaviour. Operators, phrases, column filters and
   prefixes work as `--help` and `docs/search.md` describe them: `error OR
-  timeout`, `"exact phrase"`, `sender:alice`, `chat:team`, and `квартир*` for
+timeout`, `"exact phrase"`, `sender:alice`, `chat:team`, and `квартир*` for
   every form of a word. A query FTS5 can't parse returns `INVALID_ARGS` with a
   suggestion instead of `TELEGRAM_ERROR` (#84).
 
@@ -776,7 +776,7 @@ back to the disk.
   `GENERAL_ERROR`, names the account it logged in to (`details.account_id`)
   and keeps the previous active account in both files; make `config.json`
   writable or remove `activeAccount` from it, then run `tg accounts switch
-  --id <id>` (#62).
+--id <id>` (#62).
 - `tg daemon stop` failed with `DAEMON_SHUTDOWN_TIMEOUT` after its 10-second
   timeout when the daemon was waiting out a FLOOD_WAIT (up to 5 minutes) in
   its dialog pass or a sync job, and the daemon kept running until the wait
@@ -788,7 +788,7 @@ back to the disk.
   so `tg api account.checkUsername --username myuser` failed with
   `TELEGRAM_ERROR` and only `--name=value` worked. Both forms now build the
   same call, a negative number included (`--addOffset -10`, `--geoPoint.lat
-  -1.5`). A flag with nothing after it is still `true`, and any other value
+-1.5`). A flag with nothing after it is still `true`, and any other value
   that starts with `-` still needs `--name=value` (#68).
 - `tg api <method> --raw` printed the result and then kept running until it
   was killed, so scripts that used `--raw` never finished. It now exits 0
@@ -833,7 +833,7 @@ back to the disk.
   as `shared-cache.db` and each account syncs again from an empty cache; an
   empty one is deleted. While an older tg still has the file open, a single
   account's commands fail with `CACHE_UNAVAILABLE` until it exits. `tg auth
-  login`, `login-qr`, `logout` and `tg accounts remove` fail the same way
+login`, `login-qr`, `logout` and `tg accounts remove` fail the same way
   with any number of accounts and change none, so a second account can't
   force the first one's cache aside, and the account left after a removal
   (or the first one added) is never handed rows that other accounts wrote.
@@ -921,14 +921,14 @@ back to the disk.
   old daemon neither loses writes while that one-time fill holds the database
   nor stores new messages without a sender; any it caches after the upgrade
   stay without a sender until they are fetched again (`tg messages list
-  --fresh`) (#44).
+--fresh`) (#44).
 - A Telegram community (a collection of linked chats) would have been cached
   as a basic group without its access hash, so `tg chats list --type group`
   would have listed it, and syncing it with `tg chats sync` would have reached
   Telegram with access hash 0. The cache now stores a community as type
   `community` with its access hash: `type` in `tg chats` output, `chat_type`
   in `tg status`, and `chats_cache.type` / `chat_sync_state.chat_type` in `tg
-  sql` say `community`, `tg chats list --type community` filters on it, and
+sql` say `community`, `tg chats list --type community` filters on it, and
   like a channel it is off by default. tg doesn't cache joined communities
   yet, because mtcute's dialog list skips them (#58), so `--type community`
   finds none so far (#45).

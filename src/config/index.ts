@@ -6,13 +6,7 @@ import type { CacheConfig, CacheRetentionConfig, DurationString } from "../db/ty
 import { getDefaultCacheConfig, getDefaultRetentionConfig, parseDuration } from "../db/types";
 
 type ConfigValueType =
-  | "number"
-  | "boolean"
-  | "duration"
-  | "positiveDuration"
-  | "rate"
-  | "chats"
-  | "string";
+  "number" | "boolean" | "duration" | "positiveDuration" | "rate" | "chats" | "string";
 
 const MAX_CALLS_PER_SECOND = 2;
 

@@ -317,8 +317,8 @@ What a filtered page promises:
    it) or when only `types` is missing.
 5. **`next` of an incomplete page fills first, then reads the same page again**, since filling
    can add matches to it: `tg messages list --chat=… --limit=100 [--before=<missingBefore>]
-   --fresh` caches that page from Telegram (it needs credentials and a connection), `tg db
-   migrate` finishes the type migration, and the last command is this page again. Repeat until
+--fresh` caches that page from Telegram (it needs credentials and a connection), `tg db
+migrate` finishes the type migration, and the last command is this page again. Repeat until
    the page is complete; each round fills up to 100 more messages. When only a media message’s
    type is missing, the list omits `next` even if it returned `--limit` known matches. The
    `suggestion` gives a `tg messages list --fresh` command to try once. Repeat the original
@@ -831,7 +831,7 @@ part counts the daemon's sync jobs and lists some of them:
   `error` for a cache that fails to open or to answer a query; its figures are then zero and
   the other accounts still report), `connection` (`{ status, last_error, last_catch_up }` from a live daemon, else `null`;
   `last_catch_up` is the daemon's last dialog pass after a reconnect or a wake, `{ at,
-  reason, offline_ms, chats }` with `reason` `reconnect`, `wake` or `new_client` and `chats`
+reason, offline_ms, chats }` with `reason` `reconnect`, `wake` or `new_client` and `chats`
   the chats it left to catch up, or `null` before the first), `sync`
   (`pending_jobs`, `running_jobs`, `failed_jobs`, `retrying_jobs`), `progress`
   (`chats_enabled`, `chats_history_complete`, `chats_history_pending`, `messages_cached`,

@@ -494,8 +494,10 @@ it("upgrades stored speech and keeps the index attached to its row after vacuum"
   db.run("VACUUM");
   expect(
     db
-      .query(`SELECT t.message_id FROM transcript_search
-    JOIN message_transcripts t ON t.id = transcript_search.rowid WHERE transcript_search MATCH 'south'`)
+      .query(
+        `SELECT t.message_id FROM transcript_search
+    JOIN message_transcripts t ON t.id = transcript_search.rowid WHERE transcript_search MATCH 'south'`,
+      )
       .get(),
   ).toEqual({ message_id: 18 });
   expect(
