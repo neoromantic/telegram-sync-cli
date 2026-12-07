@@ -47,16 +47,16 @@ Default data directory: `~/.telegram-sync-cli` (override with `TELEGRAM_SYNC_CLI
 
 ## Technology Stack
 
-| Component    | Choice                    | Rationale                                     |
-| ------------ | ------------------------- | --------------------------------------------- |
-| Runtime      | Bun                       | Native SQLite, fast startup, TypeScript-first |
-| Language     | TypeScript                | Type safety, better DX                        |
-| Telegram     | mtcute (`@mtcute/bun`)    | Modern, Bun support, TypeScript-first         |
-| CLI          | Citty                     | Lightweight, TypeScript-first                 |
-| Storage      | bun:sqlite                | Native, zero deps                             |
-| Linting      | oxlint + landmines, oxfmt | devkit's shared lint and format standard      |
-| Type Checker | TypeScript 7 (`tsc`)      | Native Go compiler, fast `--noEmit` checks    |
-| Git Hooks    | lefthook                  | Simple, parallel hook execution               |
+| Component    | Choice                        | Rationale                                     |
+| ------------ | ----------------------------- | --------------------------------------------- |
+| Runtime      | Bun                           | Native SQLite, fast startup, TypeScript-first |
+| Language     | TypeScript                    | Type safety, better DX                        |
+| Telegram     | mtcute (`@mtcute/bun`)        | Modern, Bun support, TypeScript-first         |
+| CLI          | Citty                         | Lightweight, TypeScript-first                 |
+| Storage      | bun:sqlite                    | Native, zero deps                             |
+| Linting      | oxlint + landmines, `bun fmt` | devkit's shared lint and format standard      |
+| Type Checker | TypeScript 7 (`tsc`)          | Native Go compiler, fast `--noEmit` checks    |
+| Git Hooks    | lefthook                      | Simple, parallel hook execution               |
 
 ## Core Components
 

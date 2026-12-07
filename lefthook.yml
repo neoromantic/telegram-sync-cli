@@ -1,4 +1,4 @@
-# Repo hooks plus devkit's shared hooks (gitleaks, the privacy scan and the oxfmt/oxlint check of
+# Repo hooks plus devkit's shared hooks (gitleaks, the privacy scan and the bun fmt and oxlint check of
 # staged files), pulled in as a remote.
 # Install once per clone: bunx lefthook install (bun install runs it through `prepare`).
 remotes:

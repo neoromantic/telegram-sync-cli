@@ -126,14 +126,16 @@ function markedSenderId(stored: number | null, peer: RawPeer) {
 
 function markSenderIds(db: Database) {
   const rows = db
-    .query(`
+    .query(
+      `
       SELECT rowid, from_id, forward_from_id, raw_json
       FROM messages_cache
       WHERE (from_id > 0
           AND ${rawPeerType("$.fromId")} IN ('peerChannel', 'peerChat'))
          OR (forward_from_id > 0
           AND ${rawPeerType("$.fwdFrom.fromId")} IN ('peerChannel', 'peerChat'))
-    `)
+    `,
+    )
     .all() as {
     rowid: number;
     from_id: number | null;
@@ -165,7 +167,8 @@ function markSenderIds(db: Database) {
 
 function fillMissingSenders(db: Database) {
   const rows = db
-    .query(`
+    .query(
+      `
       SELECT rowid,
              json_quote(json_extract(raw_json, '$.fromId')) AS from_peer,
              json_extract(raw_json, '$.peerId') AS peer
@@ -173,7 +176,8 @@ function fillMissingSenders(db: Database) {
       WHERE from_id IS NULL
         AND ${rawPeerType("$.fromId")} IS NULL
         AND ${rawPeerType("$.peerId")} IN ('peerUser', 'peerChat', 'peerChannel')
-    `)
+    `,
+    )
     .all() as { rowid: number; from_peer: string; peer: string }[];
 
   const update = db.query("UPDATE messages_cache SET from_id = $from_id WHERE rowid = $rowid");

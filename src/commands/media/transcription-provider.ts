@@ -6,8 +6,7 @@ export type AudioFormat = "original" | "wav16k";
 
 /** What a provider reads */
 export type ProviderInput =
-  | { kind: "message" }
-  | { kind: "audio"; formats: readonly AudioFormat[] };
+  { kind: "message" } | { kind: "audio"; formats: readonly AudioFormat[] };
 
 /** Known before anything runs, so the caller can decide and explain */
 export interface ProviderDeclaration {

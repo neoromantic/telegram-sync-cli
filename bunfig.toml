@@ -3,3 +3,6 @@
 [test]
 # Preload modules to ensure proper initialization during parallel test loading
 preload = ["./test-setup.ts"]
+
+[fmt]
+printWidth = 100

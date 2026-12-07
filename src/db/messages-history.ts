@@ -97,14 +97,16 @@ export function createMessagesHistory(db: Database) {
 
       const order = after !== undefined ? "ASC" : "DESC";
       const rows = db
-        .query(`
+        .query(
+          `
           SELECT ${MESSAGE_ROW_COLUMNS}
           FROM messages_cache m
           ${MESSAGE_ROW_JOINS}
           WHERE ${conditions.join(" AND ")}
           ORDER BY m.message_id ${order}
           LIMIT ?
-        `)
+        `,
+        )
         .all(...params) as MessageSearchRow[];
 
       return after !== undefined ? rows.reverse() : rows;
@@ -112,56 +114,66 @@ export function createMessagesHistory(db: Database) {
 
     get(chatId, messageId) {
       return db
-        .query<MessageSearchRow, [number, number]>(`
+        .query<MessageSearchRow, [number, number]>(
+          `
           SELECT ${MESSAGE_ROW_COLUMNS}
           FROM messages_cache m
           ${MESSAGE_ROW_JOINS}
           WHERE m.chat_id = ? AND m.message_id = ?
-        `)
+        `,
+        )
         .get(chatId, messageId);
     },
 
     countIncomingAfter(chatId, after) {
       const row = db
-        .query(`
+        .query(
+          `
           SELECT COUNT(*) AS n FROM messages_cache
           WHERE chat_id = ? AND message_id > ?
             AND is_outgoing = 0 AND is_deleted = 0
-        `)
+        `,
+        )
         .get(chatId, after) as { n: number };
       return row.n;
     },
 
     firstSentFrom(chatId, low, high, time) {
       const row = db
-        .query(`
+        .query(
+          `
           SELECT MIN(message_id) AS id FROM messages_cache
           WHERE chat_id = ? AND message_id BETWEEN ? AND ? AND date >= ?
-        `)
+        `,
+        )
         .get(chatId, low, high, time) as { id: number | null };
       return row.id;
     },
 
     lastSentBefore(chatId, low, high, time) {
       const row = db
-        .query(`
+        .query(
+          `
           SELECT MAX(message_id) AS id FROM messages_cache
           WHERE chat_id = ? AND message_id BETWEEN ? AND ? AND date < ?
-        `)
+        `,
+        )
         .get(chatId, low, high, time) as { id: number | null };
       return row.id;
     },
 
     newestUntyped(chatId, low, high, { includeDeleted, since, until }) {
       const row = db
-        .query(`
+        .query(
+          `
           SELECT MAX(m.message_id) AS id FROM messages_cache m
           WHERE m.chat_id = $chat_id AND m.message_id BETWEEN $low AND $high
             AND ${AWAITING_RAW_MESSAGE}
             AND ($deleted = 1 OR m.is_deleted = 0)
             AND ($since IS NULL OR m.date >= $since)
             AND ($until IS NULL OR m.date < $until)
-        `)
+        `,
+        )
         .get({
           $chat_id: chatId,
           $low: low,
