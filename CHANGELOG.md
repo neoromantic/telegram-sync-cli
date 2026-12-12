@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `tg chats list` rejects a `--limit` that is missing, not a number or below 1 and an `--offset`
+  that is not a whole number with `INVALID_ARGS` (exit 3). It used to succeed with no chats, and
+  `--limit 0` pointed `next` at the same empty page.
+
 ## [0.17.0] - 2026-11-27
 
 ### Added

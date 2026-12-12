@@ -166,6 +166,17 @@ describe("E2E: chats", () => {
     });
   });
 
+  it.each([
+    [["--limit"], "Invalid --limit: . Expected an integer >= 1."],
+    [["--limit", "abc"], "Invalid --limit: abc. Expected an integer >= 1."],
+    [["--limit", "0"], "Invalid --limit: 0. Expected an integer >= 1."],
+    [["--offset", "x"], "Invalid --offset: x. Expected an integer >= 0."],
+  ])("rejects chats list %p instead of listing no chats", async (flag, message) => {
+    const result = await runCliFailure(["chats", "list", ...flag], 3, options());
+
+    expect(result.json).toMatchObject({ error: { code: "INVALID_ARGS", message } });
+  });
+
   it("reports an ID the cache does not hold as a cache miss, without credentials", async () => {
     const result = await runCliFailure(["chats", "get", "--id=-1009999999999"], 3, options());
 
