@@ -19,6 +19,7 @@ import {
   wrapClientCallWithRateLimits,
 } from "../../utils/telegram-rate-limits";
 import { allowedChatIds } from "../access";
+import { parseIntegerArg } from "../messages/helpers";
 import { nextCommand } from "../next";
 import {
   CHAT_TYPE_VALUES,
@@ -115,8 +116,8 @@ export const listChatsCommand = defineCommand({
   },
   args: listChatsArgs,
   async run({ args }) {
-    const limit = Number.parseInt(args.limit ?? "50", 10);
-    const offset = Number.parseInt(args.offset ?? "0", 10);
+    const limit = parseIntegerArg(args.limit, "limit", { min: 1, default: 50 });
+    const offset = parseIntegerArg(args.offset, "offset", { min: 0, default: 0 });
     const fresh = args.fresh ?? false;
     const unread = args.unread ?? false;
     const rawType = args.type;
