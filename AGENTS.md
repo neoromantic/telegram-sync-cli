@@ -35,6 +35,9 @@ Use the project section's native commands for checks, offline tests and builds:
   callers that don't exist. Published interfaces change only as the release procedure allows.
 - No helpers or abstractions for logic with a single caller. More in the
   [code patterns standard](https://github.com/neoromantic/devkit/blob/main/docs/standards/code-patterns.md).
+- Where a `package.json` has a `mirrors` script, run `bun run mirrors` after committing a
+  TypeScript change: import each repeat it prints from its `source`, or keep the copy and say why
+  in the pull request ([Coherence](https://github.com/neoromantic/devkit/blob/main/docs/standards/coherence.md)).
 
 ### Definition of done
 
