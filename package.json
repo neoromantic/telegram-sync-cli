@@ -45,6 +45,7 @@
     "build:all": "bun run scripts/build-all.ts",
     "check": "bun fmt --check && bun run lint && bun run typecheck && bun run check:knip",
     "check:knip": "knip --cache",
+    "mirrors": "bun install --cwd tools/coherence --frozen-lockfile --omit=optional --ignore-scripts >/dev/null && base=$(git merge-base origin/main HEAD) && DO_NOT_TRACK=1 COHERENCE_NO_UPDATE_CHECK=1 tools/coherence/node_modules/.bin/coherence query mirrors --no-history --json --base $base | jq -e --arg changed \"$(git diff --name-only $base HEAD)\" '.base.born | map(select(any(.sites[]; .file as $f | $changed | split(\"\\n\") | index($f))))'",
     "typecheck": "tsc --noEmit",
     "test": "bun test --parallel --timings=test-timings.json --path-ignore-patterns='**/*.e2e.test.ts' --path-ignore-patterns='**/*.integration.test.ts'",
     "test:e2e": "bun test --parallel --timings=test-timings.json --timeout 30000 .e2e.test.ts",
