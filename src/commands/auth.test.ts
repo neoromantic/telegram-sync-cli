@@ -265,6 +265,43 @@ describe("Authentication Commands", () => {
       expect(accountsDb.count()).toBe(0);
     });
 
+    it("removes its account on Ctrl+C before sign-in, so the same name logs in again", async () => {
+      const createClient = deps.createClient;
+      deps.createClient = mock(() =>
+        createMockClient({
+          signInQr: mock(
+            ({ abortSignal }: { abortSignal?: AbortSignal }) =>
+              new Promise<UserResult>((_resolve, reject) => {
+                abortSignal?.addEventListener("abort", () => reject(abortSignal.reason));
+                process.emit("SIGINT");
+              }),
+          ),
+        }),
+      );
+
+      const interrupted = await loginWithQr("Personal", deps);
+      deps.createClient = createClient;
+      const retried = await loginWithQr("Personal", deps);
+
+      expect(interrupted).toEqual({ success: false, error: "Aborted with Ctrl+C" });
+      expect(retried.success).toBe(true);
+      expect(accountsDb.getAll().map((account) => [account.phone, account.label])).toEqual([
+        ["user:456", "Personal"],
+      ]);
+      expect(process.listenerCount("SIGINT")).toBe(0);
+    });
+
+    it("leaves an unfinished QR login of the same name alone and says how to clear it", async () => {
+      const pending = accountsDb.create({ phone: "qr:Personal", label: "Personal" });
+
+      const result = await loginWithQr("Personal", deps);
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain(`tg accounts remove --id ${pending.id}`);
+      expect(deps.createClient).not.toHaveBeenCalled();
+      expect(accountsDb.getAll()).toEqual([pending]);
+    });
+
     it("prints the QR code and its prompts to stderr, never stdout", async () => {
       await loginWithQr("test", deps);
 

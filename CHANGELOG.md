@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The 2FA password prompt of `tg auth login` and `tg auth login-qr` no longer erases earlier
+  lines of the terminal on Backspace; it shows only the question and still never echoes the
+  password. Ctrl+C there ends the login with an error instead of leaving it waiting.
+- Ctrl+C during `tg auth login-qr` ends it with an error and removes the account it started,
+  so the same `--name` works again. A name that an unfinished QR login still holds (another
+  `login-qr` running, or one interrupted in 0.17.1 or older) is refused with the ID to remove
+  with `tg accounts remove --id`, instead of failing with `UNIQUE constraint failed:
+accounts.phone`.
+
 ## [0.17.1] - 2026-12-13
 
 ### Fixed
