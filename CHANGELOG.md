@@ -7,16 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.2] - 2026-12-16
+
 ### Fixed
 
 - The 2FA password prompt of `tg auth login` and `tg auth login-qr` no longer erases earlier
-  lines of the terminal on Backspace; it shows only the question and still never echoes the
-  password. Ctrl+C there ends the login with an error instead of leaving it waiting.
-- Ctrl+C during `tg auth login-qr` ends it with an error and removes the account it started,
-  so the same `--name` works again. A name that an unfinished QR login still holds (another
-  `login-qr` running, or one interrupted in 0.17.1 or older) is refused with the ID to remove
-  with `tg accounts remove --id`, instead of failing with `UNIQUE constraint failed:
-accounts.phone`.
+  lines of the terminal on Backspace: it shows only the question and never the password, and
+  Backspace removes one character, Cyrillic included. Ctrl+C at the prompt ends the login with
+  an error instead of leaving it waiting.
+- Ctrl+C during `tg auth login-qr`, before the login completes, ends it with an error and
+  removes the account it started, so the same `--name` works again. A name that an unfinished
+  QR login still holds (another `login-qr` running, or one interrupted in 0.17.1 or older) is
+  refused with that account's ID instead of failing with `SQLITE_CONSTRAINT_UNIQUE`; tg doesn't
+  remove that account itself. Remove it with `tg accounts remove --id <id>` and log in again.
 
 ## [0.17.1] - 2026-12-13
 
@@ -1235,7 +1238,8 @@ sql` say `community`, `tg chats list --type community` filters on it, and
 
 Earlier releases (0.1.0, 0.1.1) predate this changelog.
 
-[Unreleased]: https://github.com/neoromantic/telegram-sync-cli/compare/v0.17.1...HEAD
+[Unreleased]: https://github.com/neoromantic/telegram-sync-cli/compare/v0.17.2...HEAD
+[0.17.2]: https://github.com/neoromantic/telegram-sync-cli/compare/v0.17.1...v0.17.2
 [0.17.1]: https://github.com/neoromantic/telegram-sync-cli/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/neoromantic/telegram-sync-cli/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/neoromantic/telegram-sync-cli/compare/v0.15.2...v0.16.0
