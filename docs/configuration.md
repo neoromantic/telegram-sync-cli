@@ -19,6 +19,7 @@ source of truth for Telegram API credentials.
 | `TELEGRAM_SYNC_CLI_TELEMETRY`     | Usage stats: `0` off, `1` on, `debug` prints them; see [Usage stats](#usage-stats)                        |
 | `TELEGRAM_SYNC_CLI_READ_ONLY`     | Anything but empty, `0`, `false` or `off` turns [read-only mode](#read-only-mode-and-allowed-chats) on    |
 | `TELEGRAM_SYNC_CLI_ALLOWED_CHATS` | Comma-separated chats that replace `allowedChats`; see [allowed chats](#read-only-mode-and-allowed-chats) |
+| `TELEGRAM_SYNC_CLI_FEEDBACK_URL`  | Receiver for `tg feedback send` instead of the maintainer's ([feedback](cli-commands.md#feedback))        |
 | `DO_NOT_TRACK`                    | Any value but `0` or `false` turns usage stats off                                                        |
 | `MTCUTE_LOG_LEVEL`                | mtcute log level                                                                                          |
 | `VERBOSE`                         | Verbose logging (`1`)                                                                                     |
@@ -56,7 +57,8 @@ Default data directory: `~/.telegram-sync-cli` (override with `TELEGRAM_SYNC_CLI
 │   └── media/           # Files tg media download saved, one folder per file
 ├── daemon.pid           # PID file when daemon is running
 ├── config.json          # User config
-└── telemetry.json       # Usage stats: install ID, on/off, notice seen
+├── telemetry.json       # Usage stats: install ID, on/off, notice seen
+└── feedback.json        # Whether agents may send their own feedback (tg feedback agent)
 ```
 
 Each account's data lives in its own `accounts/<id>/cache.db`, where `<id>` is the ID that

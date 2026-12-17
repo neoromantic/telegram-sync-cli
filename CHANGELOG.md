@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `tg feedback send` tells the maintainer what happened, in your own words: friction, a bug, a
+  missing feature, a workaround (one that worked, too) or thanks. No account, login or daemon;
+  only the text, an optional category, the tg version and, with `--contact`, a way to reach you
+  are sent. Acceptance prints a receipt ID. Otherwise it exits non-zero and says
+  whether the report was refused (`delivered: false`) or may have been saved without a receipt
+  (`delivered: null`); `details.retry` repeats it with the same `--key`, which never makes a
+  second report.
+- An AI agent's own observations (`--agent`) are sent only after the user allows it once with
+  `tg feedback agent on`, confirmed with a typed `yes`; until then the agent gets a draft to show the user.
+  `tg feedback agent status` shows the setting, `tg feedback agent off` takes it back. The agent
+  skill and `tg --help` invite reports.
+
 ## [0.17.2] - 2026-12-16
 
 ### Fixed

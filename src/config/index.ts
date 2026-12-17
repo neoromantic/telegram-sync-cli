@@ -152,7 +152,7 @@ export class ConfigReadError extends Error {
   }
 }
 
-function resolveDataDir(dataDir?: string) {
+export function resolveDataDir(dataDir?: string) {
   return dataDir ?? process.env.TELEGRAM_SYNC_CLI_DATA_DIR ?? join(homedir(), ".telegram-sync-cli");
 }
 

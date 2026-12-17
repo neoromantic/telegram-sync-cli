@@ -7,6 +7,7 @@ import { configCommand } from "./commands/config";
 import { contactsCommand } from "./commands/contacts";
 import { daemonCommand } from "./commands/daemon";
 import { dbCommand } from "./commands/db";
+import { FEEDBACK_INVITATION, feedbackCommand } from "./commands/feedback";
 import { mediaCommand } from "./commands/media";
 import { messagesCommand } from "./commands/messages";
 import { sendCommand } from "./commands/send";
@@ -26,7 +27,7 @@ export const main = defineCommand({
   meta: {
     name: "tg",
     version: VERSION,
-    description: "Telegram Sync CLI - Agent-friendly Telegram client",
+    description: `Telegram Sync CLI - Agent-friendly Telegram client. ${FEEDBACK_INVITATION}`,
   },
   args: {
     format: outputFormatArg,
@@ -66,6 +67,7 @@ export const main = defineCommand({
       subCommand === "config" ||
       subCommand === "skill" ||
       subCommand === "telemetry" ||
+      subCommand === "feedback" ||
       subCommand === "daemon"
     ) {
       return;
@@ -111,5 +113,6 @@ export const main = defineCommand({
     skill: skillCommand,
     sql: sqlCommand,
     telemetry: telemetryCommand,
+    feedback: feedbackCommand,
   },
 });

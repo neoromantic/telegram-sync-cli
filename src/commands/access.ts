@@ -91,6 +91,10 @@ export const COMMAND_ACCESS: Record<string, CommandAccess> = {
   "telemetry status": LOCAL,
   "telemetry on": LOCAL,
   "telemetry off": LOCAL,
+  "feedback send": LOCAL,
+  "feedback agent status": LOCAL,
+  "feedback agent on": LOCAL,
+  "feedback agent off": LOCAL,
 };
 
 /** The parts of a citty command that the walk reads */
