@@ -24,6 +24,7 @@
 | `sql`       | read-only cache queries                                                                                                                                                         |
 | `telemetry` | status, on, off: [usage stats](configuration.md#usage-stats)                                                                                                                    |
 | `skill`     | install (the agent skill into `--dir`), validate: [agent skill](api-design.md#agent-skill)                                                                                      |
+| `feedback`  | send a report to the maintainer; agent status, on, off: [feedback](#feedback)                                                                                                   |
 
 ## Global Flags
 
@@ -1099,6 +1100,48 @@ prints a summary with `--format pretty`, else JSON:
 or `default`. `on` and `off` print the same object after the change, and fail with
 `GENERAL_ERROR` when the data directory can't be written. What is sent and when:
 [configuration.md](configuration.md#usage-stats).
+
+### Feedback
+
+```bash
+tg feedback send "<what happened>" [--category friction|bug|feature|thanks|frustration] [--contact <how to reach you>] [--agent] [--key <uuid>]
+tg feedback agent status   # whether agents may send their own reports
+tg feedback agent on       # the person at the terminal allows it; refused without a terminal
+tg feedback agent off      # take it back: agents get drafts again
+```
+
+`tg feedback` needs no credentials, no login and no daemon, and doesn't read `config.json`.
+`send` posts JSON to the maintainer's receiver, `https://www.sergeybaus.com/api/feedback`, with an
+`Idempotency-Key` header (a new UUID, or `--key`):
+
+```json
+{
+  "product": "telegram-sync-cli",
+  "message": "Couldn't find a date filter, so I exported the whole chat and filtered it myself",
+  "source": "human",
+  "category": "friction",
+  "version": "0.17.2"
+}
+```
+
+`source` is `human` for a report a person asked to send and `agent` with `--agent`. `category`
+and `contact` are sent only when given. A 2xx answer with `{"id": "…"}` prints
+`{"accepted": true, "id": "…", "key": "…", "source": "human", "category": "friction"}`
+(`--format pretty` prints the receipt ID). Anything else is not delivered and exits non-zero
+with `details.delivered: false` and `details.key`:
+
+| Result                                         | Code                   | Exit | Retry                       |
+| ---------------------------------------------- | ---------------------- | ---- | --------------------------- |
+| no connection, timeout, 408, 429, 5xx, no `id` | `NETWORK_ERROR`        | 4    | same command, `--key <key>` |
+| other 4xx (`details.status`, `response`)       | `FEEDBACK_REJECTED`    | 1    | no                          |
+| `--agent` while agents' reports are off        | `FEEDBACK_NOT_ALLOWED` | 1    | no: show `details.draft`    |
+
+The receiver keeps one report per key, so a retry with the same `--key` returns the same ID.
+`--agent` refuses `--contact` and the `thanks` and `frustration` categories: an agent's own
+report never speaks for the user. The permission lives in `<dataDir>/feedback.json`
+(`{"agentReports": true, "allowedAt": "…"}`); `agent on` asks the person at the terminal to type
+`yes` and fails with `INVALID_ARGS` (exit 3) when stdin or stderr isn't a terminal.
+`TELEGRAM_SYNC_CLI_FEEDBACK_URL` points `send` at another receiver, as the tests do.
 
 ## Read-only mode and allowed chats
 
