@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-18
+
 ### Added
 
 - `tg feedback send` tells the maintainer what happened, in your own words: friction, a bug, a
@@ -1252,7 +1254,8 @@ sql` say `community`, `tg chats list --type community` filters on it, and
 
 Earlier releases (0.1.0, 0.1.1) predate this changelog.
 
-[Unreleased]: https://github.com/neoromantic/telegram-sync-cli/compare/v0.17.2...HEAD
+[Unreleased]: https://github.com/neoromantic/telegram-sync-cli/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/neoromantic/telegram-sync-cli/compare/v0.17.2...v0.18.0
 [0.17.2]: https://github.com/neoromantic/telegram-sync-cli/compare/v0.17.1...v0.17.2
 [0.17.1]: https://github.com/neoromantic/telegram-sync-cli/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/neoromantic/telegram-sync-cli/compare/v0.16.0...v0.17.0
