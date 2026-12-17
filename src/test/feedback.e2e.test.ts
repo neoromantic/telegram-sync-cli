@@ -160,6 +160,7 @@ describe("tg feedback", () => {
       expect((await tg(["send", "A synthetic report.", "--agent", ...extra])).exitCode).toBe(3);
     }
 
+    expect((await tg(["send", "x".repeat(4001)])).exitCode).toBe(3);
     expect((await tg(["agent", "off"])).exitCode).toBe(0);
     expect(JSON.parse(readFileSync(join(dataDir, "feedback.json"), "utf8"))).toEqual({
       agentReports: false,

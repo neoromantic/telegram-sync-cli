@@ -12,6 +12,8 @@ export const FEEDBACK_URL_ENV = "TELEGRAM_SYNC_CLI_FEEDBACK_URL";
 const FEEDBACK_URL = "https://www.sergeybaus.com/api/feedback";
 const CATEGORIES = ["friction", "bug", "feature", "thanks", "frustration"] as const;
 const TIMEOUT_MS = 15_000;
+const MAX_MESSAGE = 4000;
+const MAX_CONTACT = 200;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const GRANT = "tg feedback agent on";
@@ -198,7 +200,7 @@ const sendCommand = defineCommand({
   args: {
     message: {
       type: "positional",
-      description: "What happened, in your own words",
+      description: `What happened, in your own words (up to ${MAX_MESSAGE} characters)`,
       required: true,
     },
     category: {
@@ -232,6 +234,14 @@ const sendCommand = defineCommand({
         "Describe what happened in a sentence or two",
       );
     }
+    if (message.length > MAX_MESSAGE) {
+      error(
+        ErrorCodes.INVALID_ARGS,
+        `The message has ${message.length} characters; the limit is ${MAX_MESSAGE}`,
+        { length: message.length, limit: MAX_MESSAGE },
+        "Shorten it to what happened and what you expected",
+      );
+    }
     const category = args.category?.trim().toLowerCase();
     if (category !== undefined && !(CATEGORIES as readonly string[]).includes(category)) {
       error(
@@ -248,6 +258,14 @@ const sendCommand = defineCommand({
         "--contact is empty",
         undefined,
         "Leave --contact out to stay anonymous",
+      );
+    }
+    if (contact && contact.length > MAX_CONTACT) {
+      error(
+        ErrorCodes.INVALID_ARGS,
+        `--contact has ${contact.length} characters; the limit is ${MAX_CONTACT}`,
+        { length: contact.length, limit: MAX_CONTACT },
+        "Give one short way to reach you",
       );
     }
     if (args.agent && contact) {

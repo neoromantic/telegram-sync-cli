@@ -1125,7 +1125,9 @@ tg feedback agent off      # take it back: agents get drafts again
 ```
 
 `source` is `human` for a report a person asked to send and `agent` with `--agent`. `category`
-and `contact` are sent only when given. A 2xx answer with `{"id": "…"}` prints
+and `contact` are sent only when given. A message longer than 4000 characters or a contact longer
+than 200 fails with `INVALID_ARGS` (exit 3) before anything is sent. The receiver also takes at
+most 10 reports in 10 minutes from one address; above that it answers 429. A 2xx answer with `{"id": "…"}` prints
 `{"accepted": true, "id": "…", "key": "…", "source": "human", "category": "friction"}`
 (`--format pretty` prints the receipt ID). Anything else exits non-zero with `details.key`, and
 `details.delivered` says what is known: `null` when the report may have been saved but no receipt
