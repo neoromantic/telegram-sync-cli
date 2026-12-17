@@ -1,6 +1,6 @@
 {
   "name": "@goodit/telegram-sync-cli",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "description": "Agent-friendly Telegram sync CLI with full API support",
   "keywords": [
     "agent",

@@ -1120,7 +1120,7 @@ tg feedback agent off      # take it back: agents get drafts again
   "message": "Couldn't find a date filter, so I exported the whole chat and filtered it myself",
   "source": "human",
   "category": "friction",
-  "version": "0.18.0"
+  "version": "0.18.1"
 }
 ```
 
