@@ -92,13 +92,15 @@ export async function grantAgentReports(
     );
   }
   const rl = readline.createInterface(streams);
-  let answer: string;
-  try {
-    answer = (await rl.question(QUESTION)).trim().toLowerCase();
-  } finally {
-    rl.close();
-  }
-  if (answer !== "yes") {
+  const answer = await new Promise<string>((resolve) => {
+    rl.once("line", resolve);
+    rl.once("close", () => resolve(""));
+    rl.once("SIGINT", () => rl.close());
+    rl.setPrompt(QUESTION);
+    rl.prompt();
+  });
+  rl.close();
+  if (answer.trim().toLowerCase() !== "yes") {
     return consentStatus(await readConsent());
   }
   const consent = { agentReports: true, allowedAt: new Date().toISOString() };

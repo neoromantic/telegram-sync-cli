@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `tg feedback agent on` no longer crashes with a stack trace on Ctrl+D or Ctrl+C at its
+  question: like any answer but `yes`, it leaves the setting as it was and prints it.
+
 ## [0.18.0] - 2026-12-18
 
 ### Added
