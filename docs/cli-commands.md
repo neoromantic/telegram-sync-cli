@@ -1106,7 +1106,7 @@ or `default`. `on` and `off` print the same object after the change, and fail wi
 ```bash
 tg feedback send "<what happened>" [--category friction|bug|feature|thanks|frustration] [--contact <how to reach you>] [--agent] [--key <uuid>]
 tg feedback agent status   # whether agents may send their own reports
-tg feedback agent on       # the person at the terminal allows it; refused without a terminal
+tg feedback agent on       # the user confirms with a typed yes; refused without a terminal
 tg feedback agent off      # take it back: agents get drafts again
 ```
 
@@ -1127,20 +1127,25 @@ tg feedback agent off      # take it back: agents get drafts again
 `source` is `human` for a report a person asked to send and `agent` with `--agent`. `category`
 and `contact` are sent only when given. A 2xx answer with `{"id": "…"}` prints
 `{"accepted": true, "id": "…", "key": "…", "source": "human", "category": "friction"}`
-(`--format pretty` prints the receipt ID). Anything else is not delivered and exits non-zero
-with `details.delivered: false` and `details.key`:
+(`--format pretty` prints the receipt ID). Anything else exits non-zero with `details.key`, and
+`details.delivered` says what is known: `null` when the report may have been saved but no receipt
+came back, `false` when it was not saved.
 
-| Result                                         | Code                   | Exit | Retry                       |
-| ---------------------------------------------- | ---------------------- | ---- | --------------------------- |
-| no connection, timeout, 408, 429, 5xx, no `id` | `NETWORK_ERROR`        | 4    | same command, `--key <key>` |
-| other 4xx (`details.status`, `response`)       | `FEEDBACK_REJECTED`    | 1    | no                          |
-| `--agent` while agents' reports are off        | `FEEDBACK_NOT_ALLOWED` | 1    | no: show `details.draft`    |
+| Result                                        | Code                   | `delivered` | Exit | Retry                    |
+| --------------------------------------------- | ---------------------- | ----------- | ---- | ------------------------ |
+| no connection, timeout, 5xx, 2xx with no `id` | `NETWORK_ERROR`        | `null`      | 4    | `details.retry`          |
+| 408, 429                                      | `NETWORK_ERROR`        | `false`     | 4    | `details.retry`, later   |
+| other 4xx (`details.status`, `response`)      | `FEEDBACK_REJECTED`    | `false`     | 1    | no                       |
+| `--agent` while agents' reports are off       | `FEEDBACK_NOT_ALLOWED` | `false`     | 1    | no: show `details.draft` |
 
-The receiver keeps one report per key, so a retry with the same `--key` returns the same ID.
+`details.retry` is the same command with `--key <key>`, ready to run. The receiver keeps one
+report per key, so the retry of a report that was saved returns its receipt ID instead of a
+second report.
 `--agent` refuses `--contact` and the `thanks` and `frustration` categories: an agent's own
 report never speaks for the user. The permission lives in `<dataDir>/feedback.json`
-(`{"agentReports": true, "allowedAt": "…"}`); `agent on` asks the person at the terminal to type
-`yes` and fails with `INVALID_ARGS` (exit 3) when stdin or stderr isn't a terminal.
+(`{"agentReports": true, "allowedAt": "…"}`); `agent on` asks for a typed `yes` and fails with `INVALID_ARGS` (exit 3) when stdin or stderr isn't
+a terminal. The question confirms the user's intent; it can't tell a person from a program that
+drives a terminal.
 `TELEGRAM_SYNC_CLI_FEEDBACK_URL` points `send` at another receiver, as the tests do.
 
 ## Read-only mode and allowed chats

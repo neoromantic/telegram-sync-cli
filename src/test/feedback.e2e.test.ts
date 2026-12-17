@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runCli } from "./cli.test-utils";
+import { NO_CREDENTIALS, runCli, runShellCommand } from "./cli.test-utils";
 
 interface Received {
   key: string | null;
@@ -20,8 +20,8 @@ describe("tg feedback", () => {
   let dataDir: string;
   let env: Record<string, string>;
 
-  beforeAll(() => {
-    server = Bun.serve({
+  const serve = () =>
+    Bun.serve({
       port: 0,
       async fetch(request) {
         const key = request.headers.get("idempotency-key");
@@ -32,6 +32,9 @@ describe("tg feedback", () => {
         return Response.json({ id }, { status: 201 });
       },
     });
+
+  beforeAll(() => {
+    server = serve();
   });
 
   afterAll(() => server.stop(true));
@@ -50,9 +53,7 @@ describe("tg feedback", () => {
   afterEach(() => rmSync(dataDir, { recursive: true, force: true }));
 
   const tg = (args: string[]) =>
-    runCli(["feedback", ...args], {
-      env: { ...env, TELEGRAM_API_ID: undefined, TELEGRAM_API_HASH: undefined },
-    });
+    runCli(["feedback", ...args], { env: { ...env, ...NO_CREDENTIALS } });
   const failure = (stderr: string) =>
     (JSON.parse(stderr) as { error: { code: string; details: Record<string, unknown> } }).error;
 
@@ -87,23 +88,47 @@ describe("tg feedback", () => {
     expect(received[2]?.body.category).toBeUndefined();
   });
 
-  it("tells a failed delivery from an accepted one and keeps the key for the retry", async () => {
+  it("tells an unconfirmed delivery and a refusal from an accepted one", async () => {
     answer = new Response("busy", { status: 503 });
-    const busy = await tg(["send", "A synthetic report."]);
+    const busy = await tg(["send", "A synthetic report, isn't it?", "--category", "bug"]);
     expect(busy.exitCode).toBe(4);
     const busyError = failure(busy.stderr);
+    const key = received[0]?.key ?? null;
     expect(busyError).toMatchObject({ code: "NETWORK_ERROR", retryable: true });
-    expect(busyError.details).toMatchObject({ delivered: false, key: received[0]?.key });
+    expect(busyError.details).toMatchObject({
+      delivered: null,
+      key,
+      retry: `tg feedback send 'A synthetic report, isn'\\''t it?' --category bug --key ${key}`,
+    });
+
+    answer = null;
+    const retried = await runShellCommand(String(busyError.details.retry), {
+      env: { ...env, ...NO_CREDENTIALS },
+    });
+    expect((retried.json as { data: { id: string } }).data.id).toBe("fb_1");
+    expect(received.map((r) => r.key)).toEqual([key, key]);
+    expect(received[1]?.body).toEqual(received[0]?.body ?? {});
 
     answer = Response.json({ ok: true });
     const noReceipt = await tg(["send", "A synthetic report."]);
     expect(noReceipt.exitCode).toBe(4);
-    expect(failure(noReceipt.stderr).details.delivered).toBe(false);
+    expect(failure(noReceipt.stderr).details.delivered).toBeNull();
+
+    server.stop(true);
+    const unreachable = await tg(["send", "A synthetic report."]);
+    expect(unreachable.exitCode).toBe(4);
+    expect(failure(unreachable.stderr).details.delivered).toBeNull();
+    server = serve();
+    env.TELEGRAM_SYNC_CLI_FEEDBACK_URL = `http://127.0.0.1:${server.port}/api/feedback`;
 
     answer = Response.json({ error: "message too long" }, { status: 422 });
     const rejected = await tg(["send", "A synthetic report."]);
     expect(rejected.exitCode).toBe(1);
-    expect(failure(rejected.stderr)).toMatchObject({ code: "FEEDBACK_REJECTED", retryable: false });
+    expect(failure(rejected.stderr)).toMatchObject({
+      code: "FEEDBACK_REJECTED",
+      retryable: false,
+      details: { delivered: false, status: 422 },
+    });
   });
 
   it("sends an agent's own report only while the user allows it, and a draft otherwise", async () => {

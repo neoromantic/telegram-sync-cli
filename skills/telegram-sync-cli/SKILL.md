@@ -70,9 +70,9 @@ tg feedback send "Found no date filter in the help, so I exported the whole chat
 ```
 
 - Your own observation goes with `--agent`: describe what tg did and what you tried, in your words. Never include message text, chat or contact names, IDs, command arguments, logs or files, and never say how the user felt. Use `friction`, `bug` or `feature`, or no category.
-- Without the user's permission `--agent` fails with `FEEDBACK_NOT_ALLOWED` and returns `details.draft`. Show the draft and offer to send it. Only the user grants permission, in their own terminal (`tg feedback agent on`); never run that, edit its file or retry around the refusal. `tg feedback agent status` shows the setting.
+- Without the user's permission `--agent` fails with `FEEDBACK_NOT_ALLOWED` and returns `details.draft`. Show the draft and offer to send it. Only the user grants permission (`tg feedback agent on`, a typed `yes` that confirms their intent); never run that, answer it, edit its file or retry around the refusal. `tg feedback agent status` shows the setting.
 - A report the user asks you to send is theirs: no `--agent`, their words, `thanks` or `frustration` only when they said so, and `--contact` only with what they gave you for it.
-- Delivered means exit 0 with `"accepted": true` and `id`; give the user the `id`. Any other result was not delivered: run the same command with `--key <details.key>` once, then report the failure.
+- Delivered means exit 0 with `"accepted": true` and `id`; give the user the `id`. `details.delivered: null` means it may have been saved without a receipt: run `details.retry` (the same command with the same `--key`) once; it can't make a second report. `delivered: false` was not saved; retry only when `retryable` is `true`. Report what stays unconfirmed.
 
 ## Any other Telegram method
 

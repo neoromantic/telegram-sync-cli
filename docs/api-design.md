@@ -420,8 +420,9 @@ codes, both exit 1, checked before the command connects:
 [`tg feedback send`](cli-commands.md#feedback) adds two codes, both exit 1: `FEEDBACK_REJECTED`
 when the receiver refuses the report with a 4xx (`details: { delivered: false, key, status,
 response }`), and `FEEDBACK_NOT_ALLOWED` for `--agent` while the user hasn't allowed agents'
-own reports (`details: { delivered: false, draft }`). A failed delivery it can retry is
-`NETWORK_ERROR` with `details.key`.
+own reports (`details: { delivered: false, draft }`). A delivery without a receipt is
+`NETWORK_ERROR` with `details: { delivered: null, key, retry }`: the report may have been saved,
+and `retry` repeats it with the same key.
 
 `DAEMON_ALREADY_RUNNING` (exit 1) is returned by `tg db vacuum` for a cache that only a full
 VACUUM can compact while the daemon runs, with `details: { account_id, auto_vacuum: "none" }`

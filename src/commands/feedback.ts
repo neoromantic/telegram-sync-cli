@@ -77,14 +77,14 @@ const QUESTION = `Allow AI agents to send ${FEEDBACK_PRODUCT}'s maintainer their
 They are told to describe only what tg did: no messages, chats, contacts, command arguments or logs. You can see this with tg feedback agent status and take it back with ${REVOKE}.
 Type yes to allow: `;
 
-/** Ask the person at the terminal; refuse when no one can answer */
+/** Ask for a typed yes in a terminal; refuse when the run has none */
 export async function grantAgentReports(
   streams: ConsentStreams = { input: stdin, output: stderr },
 ) {
   if (!streams.input.isTTY || !streams.output.isTTY) {
     error(
       ErrorCodes.INVALID_ARGS,
-      `${GRANT} asks the person at the terminal, and this run has no terminal`,
+      `${GRANT} asks for a typed yes in a terminal, and this run has no terminal`,
       { interactive: false },
       `The user runs ${GRANT} in their own terminal. Until then agents send their reports as drafts for the user`,
     );
@@ -117,8 +117,33 @@ interface Submission {
   contact?: string;
 }
 
+const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
+
+function retryCommand(payload: Submission, key: string) {
+  return [
+    "tg feedback send",
+    quote(payload.message),
+    payload.category && `--category ${payload.category}`,
+    payload.contact && `--contact ${quote(payload.contact)}`,
+    payload.source === "agent" && "--agent",
+    `--key ${key}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+function unconfirmed(message: string, key: string, retry: string, details = {}): never {
+  error(
+    ErrorCodes.NETWORK_ERROR,
+    message,
+    { delivered: null, key, retry, ...details },
+    `It may have been saved. Run ${retry}: the receiver keeps one report per key and answers with its receipt ID`,
+    true,
+  );
+}
+
 async function submit(payload: Submission, key: string) {
-  const retry = `Not delivered. Run the same command with --key ${key}: the maintainer gets one report per key`;
+  const retry = retryCommand(payload, key);
   let response: Response;
   try {
     response = await fetch(feedbackUrl(), {
@@ -128,12 +153,10 @@ async function submit(payload: Submission, key: string) {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch (err) {
-    error(
-      ErrorCodes.NETWORK_ERROR,
-      `Feedback not delivered: ${err instanceof Error ? err.message : String(err)}`,
-      { delivered: false, key },
+    unconfirmed(
+      `Feedback not confirmed: ${err instanceof Error ? err.message : String(err)}`,
+      key,
       retry,
-      true,
     );
   }
   const text = await response.text();
@@ -145,21 +168,25 @@ async function submit(payload: Submission, key: string) {
   if (response.ok && typeof id === "string" && id !== "") {
     return id;
   }
-  const retryable =
-    response.ok || response.status === 408 || response.status === 429 || response.status >= 500;
-  error(
-    retryable ? ErrorCodes.NETWORK_ERROR : ErrorCodes.FEEDBACK_REJECTED,
-    response.ok
-      ? `Feedback not confirmed: the receiver answered ${response.status} without a receipt ID`
-      : `Feedback not accepted: the receiver answered ${response.status}`,
-    {
-      delivered: false,
+  const status = response.status;
+  const answer = body !== undefined ? { response: body } : {};
+  if (response.ok || status >= 500) {
+    unconfirmed(
+      `Feedback not confirmed: the receiver answered ${status}${response.ok ? " without a receipt ID" : ""}`,
       key,
-      status: response.status,
-      ...(body !== undefined && { response: body }),
-    },
-    retryable ? retry : "Fix what the response names, then send again",
-    retryable,
+      retry,
+      { status, ...answer },
+    );
+  }
+  const later = status === 408 || status === 429;
+  error(
+    later ? ErrorCodes.NETWORK_ERROR : ErrorCodes.FEEDBACK_REJECTED,
+    `Feedback not accepted: the receiver answered ${status}`,
+    { delivered: false, key, status, ...(later && { retry }), ...answer },
+    later
+      ? `Not saved. Run ${retry} a little later`
+      : "Fix what the response names, then send again",
+    later,
   );
 }
 
@@ -280,7 +307,7 @@ function printPretty(status: ReturnType<typeof consentStatus>) {
   console.log(
     [
       `Agents' own reports: ${status.agentReports}${status.allowedAt ? ` (since ${status.allowedAt})` : ""}`,
-      `Allow:  ${status.allow} (in the user's own terminal)`,
+      `Allow:  ${status.allow} (the user confirms with a typed yes)`,
       `Revoke: ${status.revoke}`,
       `File:   ${status.file}`,
     ].join("\n"),
@@ -306,7 +333,7 @@ const onCommand = defineCommand({
   meta: {
     name: "on",
     description:
-      "Allow agents to send their own reports about tg. Asks the person at the terminal; agents never run it",
+      "Allow agents to send their own reports about tg. Asks the user to confirm with a typed yes in a terminal",
   },
   async run() {
     success(await grantAgentReports());

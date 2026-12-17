@@ -249,13 +249,16 @@ No account and no Telegram login are needed. The report goes privately to the ma
 `{product, message, source, category?, version, contact?}`: your text, the optional category
 (`friction`, `bug`, `feature`, `thanks`, `frustration`) and the tg version. Nothing else is
 attached: no messages, chats, command lines, logs or files. A way to reach you goes only when you
-pass `--contact`. On acceptance tg prints a receipt ID (`"accepted": true, "id": "…"`); any
-failure exits non-zero with `"delivered": false` and a `key`. Run the same command with
-`--key <key>` to retry: the maintainer gets one report per key. Usage stats record only that
+pass `--contact`. On acceptance tg prints a receipt ID (`"accepted": true, "id": "…"`). Otherwise
+it exits non-zero: `"delivered": false` when the report was refused, `"delivered": null` when it
+may have been saved but no receipt came back (a dropped connection, a timeout, a server error).
+Then run `details.retry`, the same command with `--key <key>`: the maintainer gets one report per
+key, and a saved one answers with its receipt ID. Usage stats record only that
 `feedback send` ran, never what it said.
 
 An AI agent sends a report you ask for as yours. Its own observations (`--agent`) go only after
-you allow it once in your own terminal with `tg feedback agent on`; until then it gets a draft
+you allow it once with `tg feedback agent on`, which asks you to type `yes` in a terminal to
+confirm you mean it; until then it gets a draft
 back to show you. `tg feedback agent status` shows the setting and `tg feedback agent off`
 takes it back.
 
