@@ -186,9 +186,11 @@ export interface ChatSyncStateService {
 export function createChatSyncStateService(db: Database) {
   const stmts = {
     get: db
-      .query(`
+      .query(
+        `
       SELECT * FROM chat_sync_state WHERE chat_id = $chat_id
-    `)
+    `,
+      )
       .as(ChatSyncStateRow),
 
     upsert: db.prepare(`
@@ -241,11 +243,13 @@ export function createChatSyncStateService(db: Database) {
     `),
 
     getInitialLoadDue: db
-      .query(`
+      .query(
+        `
       SELECT * FROM chat_sync_state
       WHERE sync_enabled = 1 AND forward_cursor IS NULL
       ORDER BY sync_priority ASC, chat_id ASC
-    `)
+    `,
+      )
       .as(ChatSyncStateRow),
 
     recordFirstPage: db.prepare(`
@@ -261,32 +265,38 @@ export function createChatSyncStateService(db: Database) {
     `),
 
     getCatchupDue: db
-      .query(`
+      .query(
+        `
       SELECT * FROM chat_sync_state
       WHERE sync_enabled = 1
         AND forward_cursor IS NOT NULL
         AND (top_message_id IS NULL OR top_message_id > forward_cursor)
       ORDER BY sync_priority ASC, chat_id ASC
-    `)
+    `,
+      )
       .as(ChatSyncStateRow),
 
     getEnabledWithCursor: db
-      .query(`
+      .query(
+        `
       SELECT * FROM chat_sync_state
       WHERE sync_enabled = 1 AND forward_cursor IS NOT NULL
       ORDER BY chat_id ASC
-    `)
+    `,
+      )
       .as(ChatSyncStateRow),
 
     getHistoryDue: db
-      .query(`
+      .query(
+        `
       SELECT * FROM chat_sync_state
       WHERE sync_enabled = 1
         AND forward_cursor IS NOT NULL
         AND history_complete = 0
         AND ${historyAllowedSql("chat_sync_state")}
       ORDER BY sync_priority ASC, chat_id ASC
-    `)
+    `,
+      )
       .as(ChatSyncStateRow),
 
     recordCatchupPage: db.prepare(`

@@ -56,14 +56,13 @@ export async function updateDaemonStatus(ctx: DaemonContext) {
 function sleepUnlessStopped(ms: number, signal: AbortSignal) {
   if (signal.aborted) return Promise.resolve();
   return new Promise<void>((resolve) => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const done = () => {
-      if (timer !== undefined) clearTimeout(timer);
+      clearTimeout(timer);
       signal.removeEventListener("abort", done);
       resolve();
     };
+    const timer = setTimeout(done, ms);
     signal.addEventListener("abort", done, { once: true });
-    timer = setTimeout(done, ms);
   });
 }
 

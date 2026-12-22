@@ -430,8 +430,8 @@ account's scheduler → its sync_jobs → its worker and client → its messages
 - After a reconnect or a wake, a dialog pass runs on the account's client in the background
   (one per account at a time), then the scheduler catches up the chats that got
   messages while the connection was down. It logs one line, such as `[Account 1]
-  Reconnected after 9 h offline: dialog pass, 4 chat(s) to catch up` (`Woke after 7 h
-  asleep` after a sleep, `Reconnected on a new client` after the daemon's own reconnect),
+Reconnected after 9 h offline: dialog pass, 4 chat(s) to catch up` (`Woke after 7 h
+asleep` after a sleep, `Reconnected on a new client` after the daemon's own reconnect),
   and `tg status` shows the last one in `accounts.accounts[].connection.last_catch_up`. If the pass fails part-way, every
   synced chat it didn't list gets one checking page; after a complete pass the
   account's chats it didn't list are marked caught up. A chat turned on with

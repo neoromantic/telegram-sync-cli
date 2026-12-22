@@ -35,6 +35,8 @@ jobs:
     uses: neoromantic/devkit/.github/workflows/hygiene.yml@v1
     permissions:
       contents: read
+    with:
+      toolchain: true
 
   # Compile the single-file binary that releases ship and run it with no Telegram credentials.
   binary:
@@ -90,7 +92,7 @@ jobs:
           bun update
           bun pm ls
 
-      # No lint here: a newer oxlint changes rules, which Renovate PRs handle.
+      # No lint here: its rules come with Bun and landmines, both pinned, which Renovate PRs update.
       - name: Typecheck and test
         run: |
           bun run typecheck

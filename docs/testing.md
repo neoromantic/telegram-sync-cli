@@ -110,7 +110,7 @@ what was called.
 
 `no-test-doubles` from `@interfere/landmines` 0.1.0 doesn't see `bun:test` doubles yet; an
 upstream proposal teaches it to ([interfere-inc/landmines#14](https://github.com/interfere-inc/landmines/pull/14)).
-Once that lands, the Telegram client fakes above need an explicit override in `.oxlintrc.json`.
+Once that lands, the Telegram client fakes above need an explicit override in `bunfig.toml`.
 
 **Lint rules for tests**: `bun run lint` runs the landmines testing rules on every test file.
 
@@ -125,7 +125,7 @@ Once that lands, the Telegram client fakes above need an explicit override in `.
   output from a spawned CLI. No fixed `Bun.sleep()`.
 - No raised per-test timeouts and no retries. `bun run test:e2e` gives every e2e test 30
   seconds. The few tests that can't do without a fixed wait or a raised timeout are listed with
-  their count in `.oxlintrc.json`.
+  their count in `bunfig.toml`.
 
 ### Core Unit Test Files
 
@@ -434,8 +434,8 @@ By default fixtures are stored under:
 - `build` calls devkit's `ci-bun.yml`. It runs `bun run check` (formatting, lint, types and
   Knip), builds tg, and runs the unit and E2E suites. The `pack` step installs the npm tarball
   in a clean project and runs the installed `tg --help` and `tg --version` without credentials.
-- `hygiene` — devkit's `hygiene.yml`: actionlint, zizmor, gitleaks and a privacy scan of added
-  lines.
+- `hygiene` — devkit's `hygiene.yml`: actionlint, zizmor, gitleaks, a privacy scan of added
+  lines and the toolchain check (only `bun fmt` and `bun lint`, Bun version pinned).
 - `binary` compiles the standalone executable and runs `./dist/tg --help` and
   `./dist/tg --version` with an empty home directory and no Telegram credentials.
 - `latest-deps` — weekly (Monday) and on manual runs: `bun update` within the declared ranges,

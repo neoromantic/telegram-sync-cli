@@ -6,13 +6,7 @@ import type { CacheConfig, CacheRetentionConfig, DurationString } from "../db/ty
 import { getDefaultCacheConfig, getDefaultRetentionConfig, parseDuration } from "../db/types";
 
 type ConfigValueType =
-  | "number"
-  | "boolean"
-  | "duration"
-  | "positiveDuration"
-  | "rate"
-  | "chats"
-  | "string";
+  "number" | "boolean" | "duration" | "positiveDuration" | "rate" | "chats" | "string";
 
 const MAX_CALLS_PER_SECOND = 2;
 
@@ -158,7 +152,7 @@ export class ConfigReadError extends Error {
   }
 }
 
-function resolveDataDir(dataDir?: string) {
+export function resolveDataDir(dataDir?: string) {
   return dataDir ?? process.env.TELEGRAM_SYNC_CLI_DATA_DIR ?? join(homedir(), ".telegram-sync-cli");
 }
 

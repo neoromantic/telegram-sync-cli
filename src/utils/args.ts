@@ -76,7 +76,9 @@ export function mergeArgs(cliArgs: Record<string, unknown>, jsonInput?: string) 
       const result: Record<string, unknown> = { ...parsed, ...jsonArgs };
       return result;
     } catch (e) {
-      throw new Error(`Invalid JSON input: ${e instanceof Error ? e.message : "unknown error"}`);
+      throw new Error(`Invalid JSON input: ${e instanceof Error ? e.message : "unknown error"}`, {
+        cause: e,
+      });
     }
   }
 

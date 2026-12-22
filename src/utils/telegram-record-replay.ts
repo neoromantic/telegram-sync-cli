@@ -202,7 +202,9 @@ async function readFixture(path: string) {
   try {
     parsed = JSON.parse(raw);
   } catch (err) {
-    throw new Error(`Replay fixture is invalid JSON: ${path} (${(err as Error).message})`);
+    throw new Error(`Replay fixture is invalid JSON: ${path} (${(err as Error).message})`, {
+      cause: err,
+    });
   }
   const record = parsed as FixtureRecord;
   if (record.schemaVersion !== 1) {

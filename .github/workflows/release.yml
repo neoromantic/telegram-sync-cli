@@ -47,25 +47,6 @@ jobs:
       - name: Check the CHANGELOG.md section
         run: bun scripts/changelog-section.ts "${TAG}" >/dev/null
       - run: bun install --frozen-lockfile
-      # The landmines rules run as oxlint JS plugins and need Node 22.18 or later.
-      - name: Resolve Node for oxlint
-        id: node
-        run: |
-          setup=false
-          if [ -f .oxlintrc.devkit.jsonc ]; then
-            version="$(node -p process.versions.node 2>/dev/null || echo 0.0.0)"
-            IFS=. read -r major minor _ <<< "$version"
-            if [ "$major" -lt 22 ] || { [ "$major" -eq 22 ] && [ "$minor" -lt 18 ]; }; then
-              setup=true
-            fi
-            echo "Node $version on the runner; setup: $setup"
-          fi
-          echo "setup=$setup" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: steps.node.outputs.setup == 'true'
-        with:
-          node-version: 24
-          package-manager-cache: false
       - run: bun run check
       - run: bun run test
       - run: bun run test:e2e
@@ -105,12 +86,12 @@ jobs:
       - name: Release notes
         run: bun scripts/changelog-section.ts "${TAG}" >"${RUNNER_TEMP}/notes.md"
       - name: Build the binaries
-        run: bun run build:all
+        run: bun run build:all && cp NOTICE dist/NOTICE
       - name: Check the binaries
         run: |
           test "$(./dist/tg-darwin-arm64 --version)" = "${TAG#v}"
-          (cd dist && shasum -a 256 tg-* >checksums.txt && shasum -a 256 --strict -c checksums.txt)
-          test "$(wc -l <dist/checksums.txt)" -eq 5
+          (cd dist && shasum -a 256 tg-* NOTICE >checksums.txt && shasum -a 256 --strict -c checksums.txt)
+          test "$(wc -l <dist/checksums.txt)" -eq 6
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/tg-*
@@ -134,10 +115,10 @@ jobs:
         run: |
           if gh release view "${TAG}" >/dev/null 2>&1; then
             if [ "$(gh release view "${TAG}" --json isDraft --jq .isDraft)" = "true" ]; then
-              gh release upload "${TAG}" dist/tg-* dist/checksums.txt --clobber
+              gh release upload "${TAG}" dist/tg-* dist/NOTICE dist/checksums.txt --clobber
             fi
           else
-            gh release create "${TAG}" dist/tg-* dist/checksums.txt --draft --verify-tag \
+            gh release create "${TAG}" dist/tg-* dist/NOTICE dist/checksums.txt --draft --verify-tag \
               --title "${TAG}" --notes-file "${RUNNER_TEMP}/notes.md"
           fi
           gh release edit "${TAG}" --draft=false

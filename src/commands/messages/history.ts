@@ -413,7 +413,8 @@ function vouchedSpan(
 
 function sentDuringCaptureGap(cacheDb: Database, chatId: number, low: number, high: number) {
   const row = cacheDb
-    .query(`
+    .query(
+      `
       SELECT 1 FROM group_capture_gaps
       WHERE chat_id = $id
         AND end_date > COALESCE((SELECT date FROM messages_cache
@@ -421,7 +422,8 @@ function sentDuringCaptureGap(cacheDb: Database, chatId: number, low: number, hi
         AND start_date <= COALESCE((SELECT date FROM messages_cache
           WHERE chat_id = $id AND message_id > $high ORDER BY message_id LIMIT 1), start_date)
       LIMIT 1
-    `)
+    `,
+    )
     .get({ $id: chatId, $low: low, $high: high });
   return row !== null;
 }

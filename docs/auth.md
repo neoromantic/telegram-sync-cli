@@ -46,6 +46,11 @@ Flow:
 3. Persist session and update account metadata (including label when provided).
 4. Make the account the active one, as the phone login does.
 
+Ctrl+C before the login completes ends it with an error and removes the account it started.
+While another `login-qr --name` with the same name runs, or one that an older version left
+unfinished, the command fails with that account's ID: wait for it, or remove it with
+`tg accounts remove --id <id>`.
+
 ### Logout
 
 ```bash

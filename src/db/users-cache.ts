@@ -235,7 +235,8 @@ function createStatements(db: Database) {
     `),
 
     search: db
-      .query(`
+      .query(
+        `
         SELECT * FROM users_cache
         WHERE display_name LIKE $query
            OR username LIKE $query
@@ -244,23 +245,28 @@ function createStatements(db: Database) {
            OR last_name LIKE $query
         ORDER BY display_name ASC
         LIMIT $limit
-      `)
+      `,
+      )
       .as(UserCacheRow),
 
     getAll: db
-      .query(`
+      .query(
+        `
         SELECT * FROM users_cache
         ORDER BY display_name ASC
         LIMIT $limit OFFSET $offset
-      `)
+      `,
+      )
       .as(UserCacheRow),
 
     getContacts: db
-      .query(`
+      .query(
+        `
         SELECT * FROM users_cache
         WHERE is_contact = 1
         ORDER BY display_name ASC
-      `)
+      `,
+      )
       .as(UserCacheRow),
 
     count: db.query("SELECT COUNT(*) as count FROM users_cache"),

@@ -24,6 +24,7 @@
 | `sql`       | read-only cache queries                                                                                                                                                         |
 | `telemetry` | status, on, off: [usage stats](configuration.md#usage-stats)                                                                                                                    |
 | `skill`     | install (the agent skill into `--dir`), validate: [agent skill](api-design.md#agent-skill)                                                                                      |
+| `feedback`  | send a report to the maintainer; agent status, on, off: [feedback](#feedback)                                                                                                   |
 
 ## Global Flags
 
@@ -220,7 +221,8 @@ tg messages search --query "hello world"           # both words, any order
 tg messages search --query '"hello world"'         # the exact phrase (or --phrase)
 tg messages search --query "error OR timeout" --chat @teamchat --sender @alice
 tg messages search --query "todo" --chat me        # Saved Messages; --sender me: your own
-tg messages search --query "квартир*" --includeDeleted   # every word form
+tg messages search --query "квартир*" --includeDeleted   # every word that starts so
+tg messages search --query "квартира" --forms      # its other forms: квартиру, квартирой…
 tg messages search --query "deploy" --since 7d --sort relevance --count --snippet
 tg messages wait --chat @username --after 1200     # the next reply after message 1200
 tg messages wait --timeout 300 --settle 3          # any chat; then 3 quiet seconds
@@ -316,8 +318,8 @@ What a filtered page promises:
    it) or when only `types` is missing.
 5. **`next` of an incomplete page fills first, then reads the same page again**, since filling
    can add matches to it: `tg messages list --chat=… --limit=100 [--before=<missingBefore>]
-   --fresh` caches that page from Telegram (it needs credentials and a connection), `tg db
-   migrate` finishes the type migration, and the last command is this page again. Repeat until
+--fresh` caches that page from Telegram (it needs credentials and a connection), `tg db
+migrate` finishes the type migration, and the last command is this page again. Repeat until
    the page is complete; each round fills up to 100 more messages. When only a media message’s
    type is missing, the list omits `next` even if it returned `--limit` known matches. The
    `suggestion` gives a `tg messages list --fresh` command to try once. Repeat the original
@@ -440,6 +442,99 @@ seconds, so a relative bound keeps its window ([Next commands](#next-commands)).
 only the cache, so `--fresh` is `INVALID_ARGS` (exit 3), not a cached answer that looks fresh:
 fetch the chat with `tg messages list --chat <chat> --fresh` first. The rules and examples are in
 [search.md](search.md#query-rules).
+
+Without flags each word matches only as typed. `--forms` makes each plain word also match its
+other forms in the cache: Russian case forms (`квартира`, `квартиру`, `квартирой`), English
+plurals (`meeting`, `meetings`), with `ё` read as `е`. A query with FTS5 syntax or `--phrase`
+with `--forms` is `INVALID_ARGS` (exit 3). While `allowedChats` is set, `--forms` matches words
+only as typed (`forms` is `null`): the forms come from the whole cache and could show words of
+other chats. The answer's `forms` lists, for each query word as typed, the index words searched
+for (`words`) and whether more were left out (`cut`, past 30); it is `null` without `--forms`,
+and `filters.forms` says whether `--forms` was given. `next` keeps `--forms`. How it works, its
+limits and its measured quality: [search.md](search.md#word-forms). From a made-up cache, with
+each result trimmed to its ID and text:
+
+```bash
+tg messages search --query квартира --forms --limit 3 --snippet
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "query": "квартира",
+    "filters": {
+      "chat": null,
+      "sender": null,
+      "includeDeleted": false,
+      "phrase": false,
+      "forms": true,
+      "since": null,
+      "until": null
+    },
+    "sort": "date",
+    "forms": {
+      "квартира": {
+        "words": ["квартира", "квартирах", "квартирой", "квартиру", "квартиры"],
+        "cut": false
+      }
+    },
+    "results": [
+      { "messageId": 1, "text": "Сдаю квартиру у парка", "snippet": "Сдаю **квартиру** у парка", … },
+      { "messageId": 2, "text": "Квартира ещё свободна?", "snippet": "**Квартира** ещё свободна?", … },
+      { "messageId": 3, "text": "Поговорим о квартирах и ценах", "snippet": "Поговорим о **квартирах** и ценах", … }
+    ],
+    "total": 3,
+    "count": null,
+    "limit": 3,
+    "offset": 0,
+    "source": "cache",
+    "stale": false
+  },
+  "next": [
+    {
+      "command": "tg messages search --query='квартира' --forms --limit=3 --offset=3 --snippet",
+      "why": "The next page of results."
+    }
+  ]
+}
+```
+
+Without `--forms` the same query finds only message 2, the one with `квартира` itself, and
+there is no next page:
+
+```bash
+tg messages search --query квартира --limit 3 --snippet
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "query": "квартира",
+    "filters": {
+      "chat": null,
+      "sender": null,
+      "includeDeleted": false,
+      "phrase": false,
+      "forms": false,
+      "since": null,
+      "until": null
+    },
+    "sort": "date",
+    "forms": null,
+    "results": [
+      { "messageId": 2, "text": "Квартира ещё свободна?", "snippet": "**Квартира** ещё свободна?", … }
+    ],
+    "total": 1,
+    "count": null,
+    "limit": 3,
+    "offset": 0,
+    "source": "cache",
+    "stale": false
+  }
+}
+```
 
 #### Waiting for new messages
 
@@ -738,7 +833,7 @@ part counts the daemon's sync jobs and lists some of them:
   `error` for a cache that fails to open or to answer a query; its figures are then zero and
   the other accounts still report), `connection` (`{ status, last_error, last_catch_up }` from a live daemon, else `null`;
   `last_catch_up` is the daemon's last dialog pass after a reconnect or a wake, `{ at,
-  reason, offline_ms, chats }` with `reason` `reconnect`, `wake` or `new_client` and `chats`
+reason, offline_ms, chats }` with `reason` `reconnect`, `wake` or `new_client` and `chats`
   the chats it left to catch up, or `null` before the first), `sync`
   (`pending_jobs`, `running_jobs`, `failed_jobs`, `retrying_jobs`), `progress`
   (`chats_enabled`, `chats_history_complete`, `chats_history_pending`, `messages_cached`,
@@ -1006,6 +1101,55 @@ prints a summary with `--format pretty`, else JSON:
 or `default`. `on` and `off` print the same object after the change, and fail with
 `GENERAL_ERROR` when the data directory can't be written. What is sent and when:
 [configuration.md](configuration.md#usage-stats).
+
+### Feedback
+
+```bash
+tg feedback send "<what happened>" [--category friction|bug|feature|thanks|frustration] [--contact <how to reach you>] [--agent] [--key <uuid>]
+tg feedback agent status   # whether agents may send their own reports
+tg feedback agent on       # the user confirms with a typed yes; refused without a terminal
+tg feedback agent off      # take it back: agents get drafts again
+```
+
+`tg feedback` needs no credentials, no login and no daemon, and doesn't read `config.json`.
+`send` posts JSON to the maintainer's receiver, `https://www.sergeybaus.com/api/feedback`, with an
+`Idempotency-Key` header (a new UUID, or `--key`):
+
+```json
+{
+  "product": "telegram-sync-cli",
+  "message": "Couldn't find a date filter, so I exported the whole chat and filtered it myself",
+  "source": "human",
+  "category": "friction",
+  "version": "0.18.1"
+}
+```
+
+`source` is `human` for a report a person asked to send and `agent` with `--agent`. `category`
+and `contact` are sent only when given. A message longer than 4000 characters or a contact longer
+than 200 fails with `INVALID_ARGS` (exit 3) before anything is sent. The receiver also takes at
+most 10 reports in 10 minutes from one address; above that it answers 429. A 2xx answer with `{"id": "…"}` prints
+`{"accepted": true, "id": "…", "key": "…", "source": "human", "category": "friction"}`
+(`--format pretty` prints the receipt ID). Anything else exits non-zero with `details.key`, and
+`details.delivered` says what is known: `null` when the report may have been saved but no receipt
+came back, `false` when it was not saved.
+
+| Result                                        | Code                   | `delivered` | Exit | Retry                    |
+| --------------------------------------------- | ---------------------- | ----------- | ---- | ------------------------ |
+| no connection, timeout, 5xx, 2xx with no `id` | `NETWORK_ERROR`        | `null`      | 4    | `details.retry`          |
+| 408, 429                                      | `NETWORK_ERROR`        | `false`     | 4    | `details.retry`, later   |
+| other 4xx (`details.status`, `response`)      | `FEEDBACK_REJECTED`    | `false`     | 1    | no                       |
+| `--agent` while agents' reports are off       | `FEEDBACK_NOT_ALLOWED` | `false`     | 1    | no: show `details.draft` |
+
+`details.retry` is the same command with `--key <key>`, ready to run. The receiver keeps one
+report per key, so the retry of a report that was saved returns its receipt ID instead of a
+second report.
+`--agent` refuses `--contact` and the `thanks` and `frustration` categories: an agent's own
+report never speaks for the user. The permission lives in `<dataDir>/feedback.json`
+(`{"agentReports": true, "allowedAt": "…"}`); `agent on` asks for a typed `yes` and fails with `INVALID_ARGS` (exit 3) when stdin or stderr isn't
+a terminal. The question confirms the user's intent; it can't tell a person from a program that
+drives a terminal.
+`TELEGRAM_SYNC_CLI_FEEDBACK_URL` points `send` at another receiver, as the tests do.
 
 ## Read-only mode and allowed chats
 

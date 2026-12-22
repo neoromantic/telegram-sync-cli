@@ -57,7 +57,8 @@ export function assertPeerIdInvariants(db: Database) {
     }
 
     const bare = db
-      .query(`
+      .query(
+        `
         SELECT DISTINCT t.chat_id AS id,
           CASE WHEN s.chat_type <> 'private' THEN s.chat_type ELSE c.type END AS type
         FROM ${table} t
@@ -65,7 +66,8 @@ export function assertPeerIdInvariants(db: Database) {
         LEFT JOIN chats_cache c ON c.chat_id = CAST(t.chat_id AS TEXT)
         WHERE t.chat_id > 0
           AND (s.chat_type <> 'private' OR c.type <> 'private')
-      `)
+      `,
+      )
       .all() as { id: number; type: string }[];
     for (const { id, type } of bare) {
       violations.push(`${table}.chat_id ${id} is the bare ID of a ${type}`);

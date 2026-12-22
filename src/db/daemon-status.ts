@@ -206,9 +206,11 @@ export function createDaemonStatusService(db: Database) {
     `),
 
     getAll: db
-      .query(`
+      .query(
+        `
       SELECT key, value FROM daemon_status
-    `)
+    `,
+      )
       .as(DaemonStatusRow),
   };
 
