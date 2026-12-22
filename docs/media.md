@@ -461,6 +461,7 @@ tg send --to me --file ./report.pdf --caption "Q3"
 tg send --to @username --file ./photo.jpg               # sent as a photo
 tg send --to @username --file ./clip.mp4                # sent as a video that plays in the chat
 tg send --to @username --file ./photo.jpg --force-document
+tg send --to me --file ./report.pdf --html --caption 'Launch day: <a href="https://example.com/post">the post</a>'
 ```
 
 - JPEG, PNG and WebP images up to 10 MB go as photos. An MP4 or MOV file goes as a video that
@@ -468,6 +469,13 @@ tg send --to @username --file ./photo.jpg --force-document
   it is, without re-encoding. A video without sound stays a video instead of turning into a
   GIF. Everything else, GIFs included, and a video file whose track `tg` can't read, goes as a
   document with its file name. `--force-document` sends an image or a video as a file.
+- `--html` formats the caption with Telegram's
+  [HTML style](https://core.telegram.org/bots/api#html-style): `<b>`, `<i>`, `<u>`, `<s>`,
+  `<a href>`, `<code>`, `<pre>`, `<blockquote>`, `<tg-spoiler>`. Line breaks and indents stay
+  as written; other tags are dropped and their text stays. Write `<` as `&lt;`: a tag, quote or
+  comment that is cut off is `INVALID_ARGS`. The result has `format: "html"`. `--markdown`
+  formats `--message` only, and a link to a user by ID (`tg://user?id=…`) is `INVALID_ARGS`:
+  link `https://t.me/<username>`.
 - One file per message: a second `--file` is `INVALID_ARGS` (albums aren't supported yet).
   `--caption` is the text sent with the file; `--message` doesn't combine with `--file`.
 - `--reply-to` and `--silent` work as for text. The sent message goes into the cache with its

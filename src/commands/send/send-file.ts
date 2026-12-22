@@ -27,11 +27,30 @@ export function fileMimeType(path: string) {
   return type || "application/octet-stream";
 }
 
+/**
+ * The plain text of a caption written in HTML, and its formatting; `null` when a tag, a quote
+ * or a comment is cut off. `thtml` neither finishes its input nor keeps indents, so a caption
+ * goes in one wrapping tag: closing it closes the tags left open, and its line break keeps the
+ * indents. A wrapper that doesn't cover the whole text means the markup swallowed its end.
+ */
+export async function parseHtmlCaption(source: string) {
+  const { thtml } = await import("@mtcute/bun");
+  const { text, entities = [] } = thtml(`<emoji id="0">${source}</emoji\n>`);
+  const wrapper = entities.pop();
+  const whole =
+    wrapper?._ === "messageEntityCustomEmoji" &&
+    wrapper.documentId.isZero() &&
+    wrapper.length === text.length;
+  return whole ? { text, entities: entities.filter((entity) => entity.length > 0) } : null;
+}
+
 export interface SendFileRequest {
   peer: tl.TypeInputPeer;
   /** A readable regular file */
   path: string;
   caption: string;
+  /** Formatting of the caption, with offsets into it */
+  entities?: tl.TypeMessageEntity[];
   silent: boolean;
   replyTo?: number;
   forceDocument: boolean;
@@ -116,6 +135,7 @@ export async function sendFile(
     randomId: toLong(BigInt(Math.floor(Math.random() * Number.MAX_SAFE_INTEGER))),
     silent: request.silent,
   };
+  if (request.entities?.length) sendRequest.entities = request.entities;
   if (request.replyTo) {
     sendRequest.replyTo = {
       _: "inputReplyToMessage",
