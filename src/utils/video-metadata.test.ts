@@ -38,6 +38,14 @@ describe("readVideoMetadata", () => {
     expect(await readVideoMetadata(path)).toMatchObject({ duration: 7.5, width: 640, height: 360 });
   });
 
+  it.each([
+    { long: false, unknown: 2 ** 32 - 1 },
+    { long: true, unknown: 2 ** 64 },
+  ])("has duration 0 when the file marks it unknown: %o", async ({ long, unknown }) => {
+    const video = fakeMp4({ duration: unknown / 1000, width: 640, height: 360, long });
+    expect(await readVideoMetadata(place("live.mp4", video))).toMatchObject({ duration: 0 });
+  });
+
   it("swaps width and height of a video stored sideways", async () => {
     const path = place(
       "phone.mov",

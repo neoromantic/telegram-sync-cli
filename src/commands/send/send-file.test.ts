@@ -241,14 +241,14 @@ describe("sendFile", () => {
     });
   });
 
-  async function sendVideoFile(bytes: Uint8Array, forceDocument: boolean) {
+  async function sendVideoFile(bytes: Uint8Array, forceDocument: boolean, name = "launch.mp4") {
     const { client, call } = fakeClient(sentUpdates(videoMessage(SELF, 44)));
     const { upload } = fakeUpload();
     const sent = await sendFile(
       client,
       {
         peer: { _: "inputPeerSelf" },
-        path: place("launch.mp4", bytes),
+        path: place(name, bytes),
         caption: "",
         silent: false,
         forceDocument,
@@ -284,6 +284,7 @@ describe("sendFile", () => {
         { _: "documentAttributeFilename", fileName: "launch.mp4" },
       ],
       forceFile: false,
+      nosoundVideo: true,
     });
   });
 
@@ -299,6 +300,13 @@ describe("sendFile", () => {
 
     expect(kind).toBe("document");
     expect(media).toMatchObject(launchAsFile);
+  });
+
+  it("sends a video that is neither MP4 nor MOV as a document", async () => {
+    const { kind, media } = await sendVideoFile(launch, false, "launch.3gp");
+
+    expect(kind).toBe("document");
+    expect(media).toMatchObject({ mimeType: "video/3gpp", forceFile: true });
   });
 });
 

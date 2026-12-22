@@ -1,6 +1,6 @@
 /** What Telegram needs to show an MP4 or MOV file as a video */
 export interface VideoMetadata {
-  /** Seconds */
+  /** Seconds, 0 when the file doesn't say */
   duration: number;
   width: number;
   height: number;
@@ -74,10 +74,11 @@ function movieSeconds(view: DataView, moov: Box) {
   const long = view.getUint8(mvhd.start) === 1;
   const timescale = view.getUint32(mvhd.start + (long ? 20 : 12));
   if (timescale === 0) return null;
+  const unknown = long ? 2 ** 64 : 2 ** 32 - 1;
   const duration = long
     ? Number(view.getBigUint64(mvhd.start + 24))
     : view.getUint32(mvhd.start + 16);
-  return duration / timescale;
+  return duration === unknown ? 0 : duration / timescale;
 }
 
 function videoTrackSize(view: DataView, moov: Box) {

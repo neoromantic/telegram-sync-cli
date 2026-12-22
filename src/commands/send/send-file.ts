@@ -10,6 +10,7 @@ import { readVideoMetadata } from "../../utils/video-metadata";
 export type SendFileKind = "photo" | "video" | "document";
 
 const PHOTO_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const VIDEO_MIME_TYPES = new Set(["video/mp4", "video/quicktime"]);
 /** Telegram's limit for a photo: a bigger image is sent as a document */
 export const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
 
@@ -66,7 +67,7 @@ export async function sendFile(
   const size = file.size;
   const mimeType = fileMimeType(request.path);
   const video =
-    !request.forceDocument && mimeType.startsWith("video/")
+    !request.forceDocument && VIDEO_MIME_TYPES.has(mimeType)
       ? await readVideoMetadata(request.path)
       : null;
   const kind: SendFileKind = video
@@ -104,6 +105,7 @@ export async function sendFile(
               ]
             : [named],
           forceFile: !video,
+          nosoundVideo: video ? true : undefined,
         };
 
   const sendRequest: tl.messages.RawSendMediaRequest = {
