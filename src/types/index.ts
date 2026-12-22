@@ -159,6 +159,8 @@ export const ErrorCodes = {
   TRANSCRIBER_NOT_FOUND: "TRANSCRIBER_NOT_FOUND",
   READ_ONLY: "READ_ONLY",
   CHAT_NOT_ALLOWED: "CHAT_NOT_ALLOWED",
+  FEEDBACK_NOT_ALLOWED: "FEEDBACK_NOT_ALLOWED",
+  FEEDBACK_REJECTED: "FEEDBACK_REJECTED",
 } as const;
 
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];

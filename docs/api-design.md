@@ -143,7 +143,7 @@ tg messages read --chat @username     # mark read on Telegram (--max-id)
 tg send --to @username --message "Hello"
 tg send --to @username -m "Hello" --silent
 tg send --to @username -m "Reply" --reply-to 123
-tg send --to me --file ./report.pdf --caption "Q3"   # one file: a photo or a document
+tg send --to me --file ./report.pdf --caption "Q3"   # one file: a photo, a video or a document
 
 # Media: a message's file into the account's media cache (cache-first)
 tg media download --chat me --id 42 --out ./
@@ -416,6 +416,13 @@ codes, both exit 1, checked before the command connects:
 - `CHAT_NOT_ALLOWED`: the chat is not in `allowedChats`, `details: { chat, id }` (as given, and
   its marked ID); or the command is `tg sql` or `tg api`, which can't be limited to chats,
   `details: { command }`.
+
+[`tg feedback send`](cli-commands.md#feedback) adds two codes, both exit 1: `FEEDBACK_REJECTED`
+when the receiver refuses the report with a 4xx (`details: { delivered: false, key, status,
+response }`), and `FEEDBACK_NOT_ALLOWED` for `--agent` while the user hasn't allowed agents'
+own reports (`details: { delivered: false, draft }`). A delivery without a receipt is
+`NETWORK_ERROR` with `details: { delivered: null, key, retry }`: the report may have been saved,
+and `retry` repeats it with the same key.
 
 `DAEMON_ALREADY_RUNNING` (exit 1) is returned by `tg db vacuum` for a cache that only a full
 VACUUM can compact while the daemon runs, with `details: { account_id, auto_vacuum: "none" }`

@@ -134,20 +134,24 @@ function createStatements(db: Database) {
     getActiveAccount: db.query("SELECT * FROM accounts WHERE is_active = 1 LIMIT 1").as(AccountRow),
 
     insertAccount: db
-      .query(`
+      .query(
+        `
       INSERT INTO accounts (phone, user_id, name, username, label, session_data, is_active)
       VALUES ($phone, $user_id, $name, $username, $label, $session_data, $is_active)
       RETURNING *
-    `)
+    `,
+      )
       .as(AccountRow),
 
     updateAccount: db
-      .query(`
+      .query(
+        `
       UPDATE accounts
       SET phone = $phone, user_id = $user_id, name = $name, username = $username, label = $label, session_data = $session_data, updated_at = CURRENT_TIMESTAMP
       WHERE id = $id
       RETURNING *
-    `)
+    `,
+      )
       .as(AccountRow),
 
     updateSessionData: db.query(`

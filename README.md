@@ -81,13 +81,14 @@ Bun auto-loads `.env`, so you can `cp .env.example .env` and fill it in instead.
 - Unread messages: chats with unread messages (`tg chats list --unread`), their unread messages
   (`tg messages unread`) and marking them read (`tg messages read`); the daemon keeps the
   counts current
-- Full-text search (FTS5) over cached messages
+- Full-text search (FTS5) over cached messages; `--forms` also finds other forms of each word
+  (`квартира` finds `квартиру`, `meeting` finds `meetings`)
 - Rich messages: `tg send --markdown` or `--html` sends headings, tables, lists, quotations,
   code blocks and formulas that Telegram renders natively
-- Files: send one with `tg send --file`; download the files of one or many messages into a
-  per-account media cache with `tg media download` (cached files need no network, partial
-  downloads resume, name templates for `--out`); every message item shows its attachment
-  (kind, name, MIME type, size)
+- Files: send one with `tg send --file` (images as photos, MP4 and MOV as videos); download the
+  files of one or many messages into a per-account media cache with `tg media download` (cached
+  files need no network, partial downloads resume, name templates for `--out`); every message
+  item shows its attachment (kind, name, MIME type, size)
 - Voice notes and video notes to text with a speech-to-text program on your machine
   (`tg media transcribe`, whisper.cpp or an openai-whisper CLI); `tg messages search` finds spoken words, and `tg messages` shows the
   transcript
@@ -143,6 +144,7 @@ tg messages list --chat @username --limit 20
 tg messages list --chat @username --type voice,round --since 7d   # voice notes and round videos
 tg messages get --chat @username --id 42 --context 3
 tg messages search --query "hello world" --since 7d   # both words, any order
+tg messages search --query "квартира"                # квартиру, квартирой… too
 tg messages wait --chat @username --after 42 --timeout 60   # block until the next reply
 tg messages unread                   # unread messages of every chat
 tg messages read --chat @username    # mark the chat read
@@ -214,6 +216,9 @@ Known gaps are tracked in [issues](https://github.com/neoromantic/telegram-sync-
   holds `daemon.pid`; it doesn't check that the session is authorized or online. Both need tg
   0.15.0 or later ([details](docs/api-design.md#agent-skill)).
 - The daemon never sends or edits anything, so it is safe to leave running.
+- When tg lacked something or you worked around it, even successfully, offer the user a
+  `tg feedback send` report ([feedback](#feedback)). Your own observations need `--agent` and
+  the user's `tg feedback agent on`; without it you get a draft to show them.
 - To wait for a reply, `tg messages wait --chat @username --after <last message ID>` returns
   the new messages as soon as the daemon stores them, or `{"messages": [], "timedOut": true}`
   after `--timeout` seconds; `tg messages watch` streams them as NDJSON. Both need the daemon.
@@ -228,6 +233,34 @@ Known gaps are tracked in [issues](https://github.com/neoromantic/telegram-sync-
 - After an upgrade that changes how rows are stored, the daemon rewrites the older rows in the
   background, a little each second; `tg db migrate` finishes that without it, and `tg status`
   shows the progress. Reads work the same meanwhile.
+
+## Feedback
+
+Missing a feature, hit a bug, or found a workaround? Tell the maintainer from the terminal, in
+your own words. Workarounds that worked are just as useful: "I couldn't find a date filter, so I
+exported everything and filtered it myself" is worth sending even if the filter exists.
+
+```bash
+tg feedback send "Couldn't find a date filter, so I exported the whole chat and filtered it myself" --category friction
+tg feedback send "Thanks, search in my own cache is fast" --category thanks --contact you@example.com
+```
+
+No account and no Telegram login are needed. The report goes privately to the maintainer as
+`{product, message, source, category?, version, contact?}`: your text, the optional category
+(`friction`, `bug`, `feature`, `thanks`, `frustration`) and the tg version. Nothing else is
+attached: no messages, chats, command lines, logs or files. A way to reach you goes only when you
+pass `--contact`. On acceptance tg prints a receipt ID (`"accepted": true, "id": "…"`). Otherwise
+it exits non-zero: `"delivered": false` when the report was refused, `"delivered": null` when it
+may have been saved but no receipt came back (a dropped connection, a timeout, a server error).
+Then run `details.retry`, the same command with `--key <key>`: the maintainer gets one report per
+key, and a saved one answers with its receipt ID. Usage stats record only that
+`feedback send` ran, never what it said.
+
+An AI agent sends a report you ask for as yours. Its own observations (`--agent`) go only after
+you allow it once with `tg feedback agent on`, which asks you to type `yes` in a terminal to
+confirm you mean it; until then it gets a draft
+back to show you. `tg feedback agent status` shows the setting and `tg feedback agent off`
+takes it back.
 
 ## Usage stats
 
@@ -254,4 +287,5 @@ on, why, and the install ID. Everything that is sent:
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). Security issues:
-[SECURITY.md](SECURITY.md). License: [MIT](LICENSE).
+[SECURITY.md](SECURITY.md). License: [MIT](LICENSE); third-party notices:
+[NOTICE](NOTICE).

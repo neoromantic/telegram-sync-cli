@@ -158,6 +158,8 @@ export function getExitCode(code: ErrorCode) {
     TRANSCRIBER_NOT_FOUND: 1,
     READ_ONLY: 1,
     CHAT_NOT_ALLOWED: 1,
+    FEEDBACK_NOT_ALLOWED: 1,
+    FEEDBACK_REJECTED: 1,
   };
 
   return exitCodes[code] ?? 1;

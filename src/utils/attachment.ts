@@ -1,14 +1,7 @@
 import { classifyDocument } from "./message-type";
 
 export type AttachmentKind =
-  | "photo"
-  | "video"
-  | "round"
-  | "animation"
-  | "voice"
-  | "audio"
-  | "sticker"
-  | "document";
+  "photo" | "video" | "round" | "animation" | "voice" | "audio" | "sticker" | "document";
 
 /** message: the message's own media; webpage: the file of its link preview */
 export type AttachmentSource = "message" | "webpage";

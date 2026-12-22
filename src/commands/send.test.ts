@@ -10,7 +10,7 @@ import { createUsersCache } from "../db/users-cache";
 import { toLong } from "../utils/long";
 import { ALLOWED_CHATS_ENV } from "../config";
 import { accountsDb, getAccountCacheDb } from "../db";
-import { testAccount, useTestDataDir } from "../test/accounts.test-utils";
+import { testAccount, withTestDataDir } from "../test/accounts.test-utils";
 import { fakeDialog } from "../test/fake-dialogs.test-utils";
 import { assertPeer, expectLongEqual } from "../test/input-peer.test-utils";
 import { cell, richTlMessage } from "../test/rich-message.test-utils";
@@ -54,7 +54,7 @@ function createTestUser(overrides = {}) {
 }
 
 describe("send command", () => {
-  useTestDataDir([testAccount(), testAccount({ phone: "+15550000002", is_active: false })]);
+  withTestDataDir([testAccount(), testAccount({ phone: "+15550000002", is_active: false })]);
 
   beforeEach(() => {
     commandCacheDb = getAccountCacheDb(1);

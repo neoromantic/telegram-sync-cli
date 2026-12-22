@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:te
 
 import { getAccountCacheDb } from "../db";
 import { createUsersCache } from "../db/users-cache";
-import { useTestDataDir } from "../test/accounts.test-utils";
+import { withTestDataDir } from "../test/accounts.test-utils";
 
 const createMockClient = () => ({
   call: mock(() => Promise.resolve({})),
@@ -20,7 +20,7 @@ let testCacheDb: Database;
 describe("contacts list --fresh", () => {
   let logSpy: ReturnType<typeof spyOn>;
 
-  useTestDataDir();
+  withTestDataDir();
 
   beforeEach(() => {
     testCacheDb = getAccountCacheDb(1);

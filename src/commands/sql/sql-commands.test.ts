@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import type { ErrorCode } from "../../types";
 import { ErrorCodes } from "../../types";
 import { setOutputFormat } from "../../utils/output";
-import { useTestDataDir } from "../../test/accounts.test-utils";
+import { withTestDataDir } from "../../test/accounts.test-utils";
 
 type CommandRun = (input: { args: Record<string, unknown> }) => Promise<void>;
 
@@ -21,7 +21,7 @@ async function expectCommandError(run: Promise<unknown>, code: ErrorCode) {
 describe("SQL Commands", () => {
   let logSpy: Mock<typeof console.log>;
 
-  useTestDataDir();
+  withTestDataDir();
 
   beforeEach(() => {
     logSpy = spyOn(console, "log");
