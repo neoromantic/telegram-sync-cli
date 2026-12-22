@@ -471,9 +471,11 @@ tg send --to me --file ./report.pdf --html --caption 'Launch day: <a href="https
   document with its file name. `--force-document` sends an image or a video as a file.
 - `--html` formats the caption with Telegram's
   [HTML style](https://core.telegram.org/bots/api#html-style): `<b>`, `<i>`, `<u>`, `<s>`,
-  `<a href>`, `<code>`, `<pre>`, `<blockquote>`, `<tg-spoiler>`. Line breaks stay as written.
-  The result has `format: "html"`. `--markdown` formats `--message` only, and a link to a
-  user by ID (`tg://user?id=…`) is `INVALID_ARGS`: link `https://t.me/<username>`.
+  `<a href>`, `<code>`, `<pre>`, `<blockquote>`, `<tg-spoiler>`. Line breaks and indents stay
+  as written; other tags are dropped and their text stays. Write `<` as `&lt;`: a tag, quote or
+  comment that is cut off is `INVALID_ARGS`. The result has `format: "html"`. `--markdown`
+  formats `--message` only, and a link to a user by ID (`tg://user?id=…`) is `INVALID_ARGS`:
+  link `https://t.me/<username>`.
 - One file per message: a second `--file` is `INVALID_ARGS` (albums aren't supported yet).
   `--caption` is the text sent with the file; `--message` doesn't combine with `--file`.
 - `--reply-to` and `--silent` work as for text. The sent message goes into the cache with its

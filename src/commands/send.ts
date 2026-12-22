@@ -138,6 +138,12 @@ type SendContent =
 
 async function formattedCaption(source: string) {
   const caption = await parseHtmlCaption(source);
+  if (!caption) {
+    error(
+      ErrorCodes.INVALID_ARGS,
+      "The caption's HTML is cut off: finish every tag, quote and comment, and write < as &lt;",
+    );
+  }
   if (caption.entities.some((entity) => entity._ === "messageEntityMentionName")) {
     error(
       ErrorCodes.INVALID_ARGS,

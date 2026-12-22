@@ -77,6 +77,13 @@ describe("E2E: send --file arguments", () => {
     );
   });
 
+  it("refuses a caption with cut off HTML before connecting", async () => {
+    await expectInvalid(
+      ["--html", "--file", join(filesDir, "report.pdf"), "--caption", "Q3 <b"],
+      "HTML is cut off",
+    );
+  });
+
   it("refuses --caption and --force-document without --file", async () => {
     await expectInvalid(["--message", "hi", "--caption", "Q3"], "--caption needs --file");
     await expectInvalid(["--message", "hi", "--force-document"], "--force-document needs --file");

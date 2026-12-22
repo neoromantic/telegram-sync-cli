@@ -262,8 +262,8 @@ describe("sendFile", () => {
       {
         peer: { _: "inputPeerSelf" },
         path: place("example-report.pdf", 1_500),
-        caption: caption.text,
-        entities: caption.entities,
+        caption: caption!.text,
+        entities: caption!.entities,
         silent: false,
         forceDocument: false,
       },
@@ -271,10 +271,37 @@ describe("sendFile", () => {
     );
 
     expect(sendMediaRequest(call)).toMatchObject({
-      message: caption.text,
-      entities: caption.entities,
+      message: caption!.text,
+      entities: caption!.entities,
     });
   });
+
+  const wholeCaptions: [string, string, string, tl.TypeMessageEntity[]][] = [
+    ["an ampersand", "AT&T", "AT&T", []],
+    ["a final entity", "Q3 &amp; Q4 &lt;3", "Q3 & Q4 <3", []],
+    ["indents and outer line breaks", "\na\n  b\n  c\n", "\na\n  b\n  c\n", []],
+    [
+      "a tag left open",
+      "🚀 <b>open",
+      "🚀 open",
+      [{ _: "messageEntityBold", offset: 3, length: 4 }],
+    ],
+    ["an empty tag", "a<b></b>", "a", []],
+    ["a tag Telegram has no formatting for", "<h1>Q3</h1> up", "Q3 up", []],
+  ];
+  it.each(wholeCaptions)(
+    "keeps all the text of an HTML caption with %s",
+    async (_, source, text, entities) => {
+      expect(await parseHtmlCaption(source)).toEqual({ text, entities });
+    },
+  );
+
+  it.each(["a <b", '<a href="https://example.com>post</a>', "a <!-- b", "a</emoji> b"])(
+    "refuses the cut off HTML caption %s",
+    async (source) => {
+      expect(await parseHtmlCaption(source)).toBeNull();
+    },
+  );
 
   async function sendVideoFile(bytes: Uint8Array, forceDocument: boolean, name = "launch.mp4") {
     const { client, call } = fakeClient(sentUpdates(videoMessage(SELF, 44)));
