@@ -43,7 +43,7 @@ describe("promptPassword", () => {
     const answer = promptPassword("Password: ", io);
     io.input.write("ab\x03");
 
-    expect(answer).rejects.toThrow("Aborted with Ctrl+C");
+    await expect(answer).rejects.toThrow("Aborted with Ctrl+C");
     expect(io.rawMode.at(-1)).toBe(false);
   });
 

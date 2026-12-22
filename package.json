@@ -43,8 +43,8 @@
     "build": "bun build ./src/index.ts --compile --outfile dist/tg",
     "build:minify": "bun build ./src/index.ts --compile --minify --sourcemap --outfile dist/tg",
     "build:all": "bun run scripts/build-all.ts",
-    "check": "bun fmt --check && bun run lint && bun run typecheck && bun run check:knip",
-    "check:knip": "knip --cache",
+    "check": "bun fmt --no-script --check && bun run lint && bun run typecheck && bun run check:knip",
+    "check:knip": "bun --bun knip --cache",
     "mirrors": "bun install --cwd tools/coherence --frozen-lockfile --omit=optional --ignore-scripts >/dev/null && base=$(git merge-base origin/main HEAD) && DO_NOT_TRACK=1 COHERENCE_NO_UPDATE_CHECK=1 tools/coherence/node_modules/.bin/coherence query mirrors --no-history --json --base $base | jq -e --arg changed \"$(git diff --name-only $base HEAD)\" '.base.born | map(select(any(.sites[]; .file as $f | $changed | split(\"\\n\") | index($f))))'",
     "typecheck": "tsc --noEmit",
     "test": "bun test --parallel --timings=test-timings.json --path-ignore-patterns='**/*.e2e.test.ts' --path-ignore-patterns='**/*.integration.test.ts'",
@@ -57,7 +57,7 @@
     "bench:storage": "bun run scripts/bench-storage.ts",
     "bench:search": "bun run scripts/bench-search.ts",
     "docs:outputs": "bun run scripts/docs-outputs.ts",
-    "lint": "oxlint --deny-warnings",
+    "lint": "bun lint --no-script --threads=4 --deny-warnings",
     "prepare": "bunx lefthook install"
   },
   "dependencies": {
@@ -69,15 +69,23 @@
   },
   "devDependencies": {
     "@interfere/landmines": "0.1.0",
-    "@types/bun": "1.4.3",
+    "@types/bun": "1.5.0",
     "knip": "6.45.1",
     "lefthook": "^2.2.2",
-    "oxlint": "1.94.0",
     "typescript": "^7.0.2",
     "zod": "^4.6.7"
   },
   "engines": {
     "bun": ">=1.4.0"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.5.0",
+  "packageExtensions": {
+    "@interfere/landmines": {
+      "peerDependenciesMeta": {
+        "oxlint": {
+          "optional": true
+        }
+      }
+    }
+  }
 }

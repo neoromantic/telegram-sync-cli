@@ -49,7 +49,7 @@ Use the project section's native commands for checks, offline tests and builds:
 - No new warnings, no commented-out code, no stray debug output.
 - JS and TS follow the [lint and format standard](https://github.com/neoromantic/devkit/blob/main/docs/standards/lint-format.md):
   no prose comments (rationale goes in the PR), tests beside their code, no mocks of the code
-  under test, no fixed sleeps or retries. Fix the code; exceptions go in `.oxlintrc.json`.
+  under test, no fixed sleeps or retries. Fix the code; exceptions go in `bunfig.toml`.
 - A test names the behaviour it protects and fails on a believable bug. Strengthen the test that
   owns a contract instead of adding another; delete tests that repeat one or restate the code.
   Tests run in parallel workers, each with its own temp dir, port, database and environment
@@ -76,7 +76,7 @@ Use the project section's native commands for checks, offline tests and builds:
 - `AGENTS.md` is the canonical instruction file. `CLAUDE.md` contains only `@AGENTS.md`.
 - Files marked "managed by devkit" (this block, `SECURITY.md`, `CONTRIBUTING.md`, the PR
   template, `.gitleaks.toml`, `.github/zizmor.yml`, `renovate.json`, `lefthook.yml`, the
-  CI stub, the `.oxlintrc.devkit*.jsonc` configs and the usage telemetry
+  CI stub, the `devkit:lint` block in `bunfig.toml` and the usage telemetry
   clients) are synced from devkit. Change them there, not here.
 
 <!-- /devkit:agents -->
@@ -91,7 +91,7 @@ and raw access to any MTProto method. It runs on Bun and is built on
 
 ```bash
 bun run src/index.ts <command>   # run the CLI from source
-bun run check                    # bun fmt --check + lint (oxlint) + typecheck + check:knip
+bun run check                    # format check + lint + typecheck + check:knip
 bun fmt                          # format the repo
 bun run check:knip               # Knip: unused files and dependencies, unlisted or unresolved imports
 bun run test                     # unit tests, offline, in parallel workers
@@ -116,12 +116,11 @@ bun run docs:outputs             # regenerate output tables in docs/cli-commands
 - The compiled binary (70–100 MB, embedded Bun + SQLite) is never shipped in the npm tarball.
   The release workflow attaches one per target to the GitHub Release, and the Homebrew formula
   `neoromantic/tap/tg` installs it. Targets: darwin arm64/x64, linux x64/arm64, windows x64.
-- Lint and format: `bun fmt` and oxlint with the landmines rules, devkit's shared standard
-  (`[fmt]` in `bunfig.toml`, `.oxlintrc.devkit.jsonc`). This repo's exceptions go in `.oxlintrc.json`,
-  paths `bun fmt` must leave alone in `.prettierignore`. The landmines rules need Node >= 22.18 on
-  `PATH`.
+- Lint and format: `bun fmt` and `bun lint` with the landmines rules, devkit's shared standard.
+  Both come with Bun 1.5 and read `bunfig.toml`. This repo's exceptions go in its
+  `[[lint.overrides]]`, paths `bun fmt` must leave alone in `.prettierignore`.
 - Git hooks: `lefthook.yml` runs `typecheck` on commit, plus devkit's shared hooks: gitleaks, the
-  privacy scan and the `bun fmt` and oxlint check of staged files (needs `gitleaks` on `PATH`).
+  privacy scan and the `bun fmt` and `bun lint` check of staged files (needs `gitleaks` on `PATH`).
 - CI: `.github/workflows/ci.yml` calls devkit's `ci-bun` (check, build, pack, test, test:e2e)
   and `hygiene` workflows. `ci-bun`'s pack step installs the npm tarball in a clean project and
   runs `tg --help` and `tg --version` with no Telegram credentials; the `binary` job compiles
