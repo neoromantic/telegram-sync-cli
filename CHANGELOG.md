@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **New default for videos:** `tg send --file clip.mp4` sends an MP4 or MOV file as a video that
+  plays in the chat; before, it arrived as a file to download. **To keep sending a file, add
+  `--force-document`.** `tg` reads the duration and frame size from the file and uploads it as
+  it is, without re-encoding. The result has `sentAs: "video"`. A video file whose track `tg`
+  can't read still goes as a document.
+
 ## [0.18.1] - 2026-12-18
 
 ### Fixed
