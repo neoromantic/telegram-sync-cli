@@ -10,7 +10,7 @@ import { createChatSyncStateService } from "../db/chat-sync-state";
 import { createDaemonStatusService } from "../db/daemon-status";
 import { createSyncJobsService } from "../db/sync-jobs";
 import { SyncJobType, SyncPriority } from "../db/sync-schema";
-import { useTestDataDir } from "../test/accounts.test-utils";
+import { withTestDataDir } from "../test/accounts.test-utils";
 import { type FakeDialogInput, fakeDialogClient } from "../test/fake-dialogs.test-utils";
 import { fakeTelegramClients } from "../test/fake-telegram-client.test-utils";
 import { waitLikeFloodWait } from "../test/flood-wait.test-utils";
@@ -43,7 +43,7 @@ let error: ReturnType<typeof spyOn>;
 
 const output = () => log.mock.calls.map((call: unknown[]) => String(call[0])).join("\n");
 
-useTestDataDir();
+withTestDataDir();
 
 beforeEach(() => {
   tempDir = mkdtempSync(join(tmpdir(), "tg-daemon-stop-"));

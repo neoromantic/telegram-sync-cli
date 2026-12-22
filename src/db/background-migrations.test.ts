@@ -78,7 +78,8 @@ describe("background migrations of a 0.5.0 cache", () => {
     ).map((row) => extractAttachment(row.raw_json));
 
     const [reencode] = BACKGROUND_MIGRATIONS;
-    while (!runMigrationBatch(db, reencode!, SMALL).finished) {}
+    let finished = false;
+    while (!finished) finished = runMigrationBatch(db, reencode!, SMALL).finished;
     expect(searchIndexPages(db)).toEqual(indexBefore);
 
     const rows = MESSAGES + (await migrateAll(db));

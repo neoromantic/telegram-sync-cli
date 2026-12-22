@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { getAccountCacheDb, getAccountCachePath } from "../db";
 import { createDaemonStatusService } from "../db/daemon-status";
 import { initCacheSchema } from "../db/schema";
-import { testAccount, useTestDataDir } from "../test/accounts.test-utils";
+import { testAccount, withTestDataDir } from "../test/accounts.test-utils";
 import { fakeDialogClient } from "../test/fake-dialogs.test-utils";
 import { fakeTelegramClients } from "../test/fake-telegram-client.test-utils";
 
@@ -50,7 +50,7 @@ function statusOf(accountId: number) {
   }
 }
 
-useTestDataDir([testAccount(), testAccount({ phone: "+15550000002", is_active: false })]);
+withTestDataDir([testAccount(), testAccount({ phone: "+15550000002", is_active: false })]);
 
 beforeEach(() => {
   tempDir = mkdtempSync(join(tmpdir(), "tg-daemon-start-"));
