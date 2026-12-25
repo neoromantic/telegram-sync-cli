@@ -121,8 +121,9 @@ bun run docs:outputs             # regenerate output tables in docs/cli-commands
   `[[lint.overrides]]`, paths `bun fmt` must leave alone in `.prettierignore`.
 - Git hooks: `lefthook.yml` runs `typecheck` on commit, plus devkit's shared hooks: gitleaks, the
   privacy scan and the `bun fmt` and `bun lint` check of staged files (needs `gitleaks` on `PATH`).
-- CI: `.github/workflows/ci.yml` calls devkit's `ci-bun` (check, build, pack, test, test:e2e)
-  and `hygiene` workflows. `ci-bun`'s pack step installs the npm tarball in a clean project and
+- CI: `.github/workflows/ci.yml` calls devkit's `ci-bun` (check, build, pack, test) and
+  `hygiene` workflows and runs test:e2e beside them in two shards, balanced by
+  `test-timings.json`. `ci-bun`'s pack step installs the npm tarball in a clean project and
   runs `tg --help` and `tg --version` with no Telegram credentials; the `binary` job compiles
   `dist/tg` and runs the same two commands with no credentials. A weekly
   run (Monday) uses Bun canary and refreshes dependencies within their ranges. The required
