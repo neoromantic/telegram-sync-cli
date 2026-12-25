@@ -49,6 +49,36 @@ describe("E2E: SQL Command", () => {
     expect(result.stdout).toBe("one\n1");
   });
 
+  it("names an unknown column and where to list the columns", async () => {
+    const result = await runCliFailure(
+      ["sql", "--query", "SELECT m.foo FROM messages_cache m"],
+      1,
+      env.getCliOptions(),
+    );
+
+    expect(result.json).toMatchObject({
+      success: false,
+      error: {
+        code: "SQL_COLUMN_NOT_FOUND",
+        message: "Column 'm.foo' not found.",
+        suggestion: expect.stringContaining("tg sql print-schema"),
+      },
+    });
+  });
+
+  it.each([
+    ["an incomplete query", "SELECT * FROM", "incomplete input"],
+    ["an unclosed quote", "SELECT 'abc", `unrecognized token: "'abc"`],
+    ["an unknown function", "SELECT nofn(text) FROM messages_cache", "no such function: nofn"],
+  ])("reports %s as SQL_SYNTAX_ERROR", async (_label, query, message) => {
+    const result = await runCliFailure(["sql", "--query", query], 1, env.getCliOptions());
+
+    expect(result.json).toMatchObject({
+      success: false,
+      error: { code: "SQL_SYNTAX_ERROR", message },
+    });
+  });
+
   it.each([
     ["print-schema", ["sql", "print-schema", "--output=xml"]],
     ["a query", ["sql", "--output=xml", "SELECT 1"]],
