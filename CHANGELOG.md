@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The standalone binaries (Homebrew, GitHub Releases) start faster: they now carry precompiled
+  bytecode, so a cached command such as `tg chats list` uses about a third of the CPU time it
+  did. Each binary is about 10 MB larger. The npm package is unchanged.
+
 ## [0.19.0] - 2026-12-23
 
 ### Added

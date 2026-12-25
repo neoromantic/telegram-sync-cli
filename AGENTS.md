@@ -113,7 +113,7 @@ bun run docs:outputs             # regenerate output tables in docs/cli-commands
 - Knip (`knip.json`) checks files, dependencies and imports, not exports: exported names are
   public API. A file that only a test spawns by path is listed under `entry`. Import a package
   only if `package.json` declares it, even when another dependency already brings it in.
-- The compiled binary (70–100 MB, embedded Bun + SQLite) is never shipped in the npm tarball.
+- The compiled binary (150–180 MB, embedded Bun + SQLite, bytecode) is never shipped in the npm tarball.
   The release workflow attaches one per target to the GitHub Release, and the Homebrew formula
   `neoromantic/tap/tg` installs it. Targets: darwin arm64/x64, linux x64/arm64, windows x64.
 - Lint and format: `bun fmt` and `bun lint` with the landmines rules, devkit's shared standard.

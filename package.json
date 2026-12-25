@@ -40,8 +40,8 @@
   "scripts": {
     "start": "bun run src/index.ts",
     "dev": "bun --watch src/index.ts",
-    "build": "bun build ./src/index.ts --compile --outfile dist/tg",
-    "build:minify": "bun build ./src/index.ts --compile --minify --sourcemap --outfile dist/tg",
+    "build": "bun build ./src/index.ts --compile --bytecode --format=esm --outfile dist/tg",
+    "build:minify": "bun build ./src/index.ts --compile --bytecode --format=esm --minify --sourcemap --outfile dist/tg",
     "build:all": "bun run scripts/build-all.ts",
     "check": "bun fmt --no-script --check && bun run lint && bun run typecheck && bun run check:knip",
     "check:knip": "bun --bun knip --cache",
