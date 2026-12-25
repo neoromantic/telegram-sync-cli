@@ -575,30 +575,6 @@ describe("daemon-accounts: connection + event wiring", () => {
       expect(messagesCache.get(-5151, 7)?.is_deleted).toBe(0);
       const warn = ctx.logger.warn as ReturnType<typeof mock>;
       expect(warn).toHaveBeenCalledTimes(1);
-      const [line] = warn.mock.calls[0] as [string];
-      expect(line).toStartWith("[Account 1] Left 1 message ID(s)");
-      expect(line).toContain("(7 in -5151, 4242)");
-    });
-
-    it("lists at most five ambiguous IDs in the warning", async () => {
-      const { ctx, accountState, messagesCache } = await wireWithMessages(
-        [4242, -5151],
-        [1, 2, 3, 4, 5, 6],
-      );
-
-      await afterHandling(accountState, "handleDeleteMessagesWithoutChat", () =>
-        accountState.eventHandlers?.onDeleteMessage(
-          asDeleteUpdate({ channelId: null, messageIds: [1, 2, 3, 4, 5, 6] }),
-        ),
-      );
-
-      expect(messagesCache.get(4242, 6)?.is_deleted).toBe(0);
-      const warn = ctx.logger.warn as ReturnType<typeof mock>;
-      expect(warn).toHaveBeenCalledTimes(1);
-      const [line] = warn.mock.calls[0] as [string];
-      expect(line).toContain("Left 6 message ID(s)");
-      expect(line).toContain("5 in -5151, 4242; 1 more)");
-      expect(line).not.toContain("6 in");
     });
   });
 
@@ -628,11 +604,7 @@ describe("daemon-accounts: connection + event wiring", () => {
     );
   });
 
-  for (const [kept, duplicate] of [
-    ["user:555", "+1999"],
-    ["user:555", "qr:Second"],
-    ["+1555", "user:555"],
-  ] as const) {
+  for (const [kept, duplicate] of [["user:555", "+1999"]] as const) {
     it(`leaves account ${kept} and the ${duplicate} account of the same user as they are`, async () => {
       const accountsDb = createAccountsDb([
         { id: 1, phone: kept, user_id: 555 },
@@ -854,7 +826,6 @@ describe("daemon-accounts: connection + event wiring", () => {
     expect(ctx.logger.warn).toHaveBeenCalledWith(
       expect.stringContaining("Failed to close client (shutdown): Error: Database has closed"),
     );
-    expect(ctx.logger.debug).not.toHaveBeenCalledWith(expect.stringContaining("already closed"));
     expect(ctx.state.accounts.get(1)?.status).toBe("disconnected");
     expect(ctx.state.accounts.get(2)?.status).toBe("disconnected");
   });

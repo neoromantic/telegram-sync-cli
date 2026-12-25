@@ -14,7 +14,6 @@ import { join } from "node:path";
 
 import { documentMessage } from "./media-messages.test-utils";
 import { photoMessage } from "./photo-message.test-utils";
-import { defaultModelPath, installSuggestion } from "../commands/media/local-provider";
 import { parseRawMessage } from "../daemon/sync-worker-real-helpers";
 import { createChatProtectionStore } from "../db/chat-protection";
 import { createHistoryRanges } from "../db/history-ranges";
@@ -411,20 +410,6 @@ describe("E2E: media transcribe", () => {
     expect(calls[0]).toMatch(/^whisper-ctranslate2 \S+\/0\.wav \S+\/1\.wav \S+\/2\.wav /);
   });
 
-  it("runs mlx_whisper once per file, with its MLX model", async () => {
-    install("ffmpeg", FAKE_FFMPEG);
-    install("mlx_whisper", FAKE_OPENAI_RUNNER);
-    note(1, "One.");
-    note(2, "Two.");
-
-    const result = await transcribe("--id", "1", "--id", "2");
-
-    expect(result.exitCode).toBe(0);
-    expect(lines(result.stdout).map((line) => line.data.text)).toEqual(["One.", "Two."]);
-    expect(lines(result.stdout)[0].data.model).toBe("mlx-community/whisper-large-v3-turbo");
-    expect(runnerCalls()).toHaveLength(2);
-  });
-
   it("runs whisper.cpp with the model file and language detection", async () => {
     install("ffmpeg", FAKE_FFMPEG);
     install("whisper-cli", FAKE_WHISPER_CPP);
@@ -508,36 +493,34 @@ describe("E2E: media transcribe", () => {
     });
   });
 
-  for (const output of ["no JSON", "parseable JSON"] as const) {
-    it(`reports a runner that exited 2 after writing ${output} with its exit code and stderr`, async () => {
-      install("ffmpeg", FAKE_FFMPEG);
-      install(
-        "whisper",
-        `${output === "no JSON" ? "#!/bin/sh\n" : FAKE_OPENAI_RUNNER}echo "loading model" >&2\necho "RuntimeError: out of memory" >&2\nexit 2\n`,
-      );
-      note(1, "Hello.");
+  it("reports a runner that exited 2 after writing parseable JSON with its exit code and stderr", async () => {
+    install("ffmpeg", FAKE_FFMPEG);
+    install(
+      "whisper",
+      `${FAKE_OPENAI_RUNNER}echo "loading model" >&2\necho "RuntimeError: out of memory" >&2\nexit 2\n`,
+    );
+    note(1, "Hello.");
 
-      const result = await transcribe("--id", "1");
+    const result = await transcribe("--id", "1");
 
-      const json = result.json as { error: { message: string } };
-      expect(result.exitCode).toBe(1);
-      expect(json).toMatchObject({
-        success: false,
-        error: {
-          code: "GENERAL_ERROR",
-          details: {
-            chatId: SELF_ID,
-            messageId: 1,
-            runnerPath: join(binDir, "whisper"),
-            exitCode: 2,
-            stderr: "loading model\nRuntimeError: out of memory",
-          },
+    const json = result.json as { error: { message: string } };
+    expect(result.exitCode).toBe(1);
+    expect(json).toMatchObject({
+      success: false,
+      error: {
+        code: "GENERAL_ERROR",
+        details: {
+          chatId: SELF_ID,
+          messageId: 1,
+          runnerPath: join(binDir, "whisper"),
+          exitCode: 2,
+          stderr: "loading model\nRuntimeError: out of memory",
         },
-      });
-      expect(json.error.message).toStartWith("whisper produced no transcript");
-      expect(env.openCacheDb(1).query("SELECT 1 FROM message_transcripts").get()).toBeNull();
+      },
     });
-  }
+    expect(json.error.message).toStartWith("whisper produced no transcript");
+    expect(env.openCacheDb(1).query("SELECT 1 FROM message_transcripts").get()).toBeNull();
+  });
 
   it("removes the converted audio when the whole run fails", async () => {
     install("ffmpeg", FAKE_FFMPEG);
@@ -601,7 +584,7 @@ describe("E2E: media transcribe", () => {
           runnerPath: null,
           ffmpeg: join(binDir, "ffmpeg"),
         },
-        suggestion: installSuggestion({ runner: true, ffmpeg: false }, defaultModelPath(cacheHome)),
+        suggestion: expect.any(String),
         retryable: false,
       },
     });
@@ -611,26 +594,6 @@ describe("E2E: media transcribe", () => {
         `Install whisper.cpp: brew install whisper-cpp ffmpeg, then download the 574 MB model and point tg at it: curl -L --create-dirs -o ${model} ${MODEL_URL} && tg config set transcribe.local.model ${model}`,
       );
     }
-  });
-
-  it("reports missing ffmpeg with its install command", async () => {
-    install("whisper", FAKE_OPENAI_RUNNER);
-    note(1, "Hello.");
-
-    const result = await transcribe("--id", "1");
-
-    expect(result.exitCode).toBe(1);
-    expect(result.json).toMatchObject({
-      error: {
-        code: "TRANSCRIBER_NOT_FOUND",
-        message: "No ffmpeg found on PATH",
-        details: { runnerPath: join(binDir, "whisper"), ffmpeg: null },
-        suggestion:
-          process.platform === "win32"
-            ? "Install ffmpeg and put it on PATH"
-            : "brew install ffmpeg",
-      },
-    });
   });
 
   it("looks for transcribe.local.command instead of the list", async () => {

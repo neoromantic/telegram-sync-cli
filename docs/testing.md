@@ -267,7 +267,6 @@ is for tests only.
 
 ### E2E Files
 
-- `help.e2e.test.ts` — the usage without a command, an invalid command
 - `format.e2e.test.ts` — `-f pretty`, `--format quiet` and `--quiet`
 - `accounts.e2e.test.ts` — `list`, `switch`, `remove`, `info`
 - `config.e2e.test.ts` — `tg config path`, `get` and `set`; `tg config` repairs an invalid
@@ -432,8 +431,10 @@ By default fixtures are stored under:
 `.github/workflows/ci.yml` runs on every push to `main`, on pull requests and weekly:
 
 - `build` calls devkit's `ci-bun.yml`. It runs `bun run check` (formatting, lint, types and
-  Knip), builds tg, and runs the unit and E2E suites. The `pack` step installs the npm tarball
-  in a clean project and runs the installed `tg --help` and `tg --version` without credentials.
+  Knip), builds tg, and runs the unit suite. The `pack` step installs the npm tarball in a
+  clean project and runs the installed `tg --help` and `tg --version` without credentials.
+- `e2e` runs the E2E suite in two shards on separate runners, beside `build`: the suite is limited
+  by the CPU. `test-timings.json` balances the shards, so refresh it after big test changes.
 - `hygiene` — devkit's `hygiene.yml`: actionlint, zizmor, gitleaks, a privacy scan of added
   lines and the toolchain check (only `bun fmt` and `bun lint`, Bun version pinned).
 - `binary` compiles the standalone executable and runs `./dist/tg --help` and

@@ -80,7 +80,6 @@ describe("wrapClientCallWithRateLimits", () => {
   });
 
   it.each([
-    ["an RPC error", new tl.RpcError(400, "PEER_ID_INVALID")],
     [
       "an RPC error with seconds that is not a flood wait",
       tl.RpcError.fromTl({

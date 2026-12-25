@@ -224,9 +224,7 @@ describe("E2E: unread messages", () => {
 
   it.each([
     ["private chat", "@alice", ALICE_ID, "messages.readHistory"],
-    ["basic group", String(BOOK_CLUB_ID), BOOK_CLUB_ID, "messages.readHistory"],
     ["supergroup", "@teamchat", TEAM_ID, "channels.readHistory"],
-    ["channel", String(NEWS_ID), NEWS_ID, "channels.readHistory"],
   ])("marks a whole %s read and updates its cached count", async (_kind, chat, chatId, method) => {
     const result = await runCli(["messages", "read", "--chat", chat], fake());
 

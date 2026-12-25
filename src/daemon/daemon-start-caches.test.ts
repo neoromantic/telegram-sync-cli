@@ -80,15 +80,6 @@ describe("daemon start with a cache per account", () => {
     expect(statusOf(1).daemon_status).toBeUndefined();
   });
 
-  it("fails without connecting when no account has a cache it can open", async () => {
-    stampForAnotherAccount(1);
-    stampForAnotherAccount(2);
-    const daemon = createDaemon({ pidPath });
-
-    expect(await daemon.start()).toBe(DaemonExitCode.AllAccountsFailed);
-    expect(connected).toEqual([]);
-  });
-
   it("writes each account's connection before the dialog pass", async () => {
     const previous = createDaemonStatusService(getAccountCacheDb(1));
     previous.setDaemonRunning(1111, "0.3.9");

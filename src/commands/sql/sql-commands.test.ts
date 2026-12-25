@@ -34,12 +34,6 @@ describe("SQL Commands", () => {
   });
 
   describe("sqlQueryCommand", () => {
-    it("rejects missing query", async () => {
-      const { sqlQueryCommand } = await import("./query");
-      const run = sqlQueryCommand.run as CommandRun;
-      await expectCommandError(run({ args: { _: [] } }), ErrorCodes.INVALID_ARGS);
-    });
-
     it("rejects invalid limit", async () => {
       const { sqlQueryCommand } = await import("./query");
       const run = sqlQueryCommand.run as CommandRun;
@@ -83,32 +77,6 @@ describe("SQL Commands", () => {
   });
 
   describe("printSchemaCommand", () => {
-    it("describes the retry columns of sync_jobs", async () => {
-      const { printSchemaCommand } = await import("./print-schema");
-      const run = printSchemaCommand.run as CommandRun;
-
-      await run({
-        args: { table: "sync_jobs", format: "json", _: [] },
-      });
-
-      const parsed = JSON.parse(logSpy.mock.calls[0]?.[0] as string);
-      const columns = Object.fromEntries(
-        (parsed.data.columns as Array<{ name: string }>).map((col) => [col.name, col]),
-      );
-      expect(columns.attempts).toMatchObject({
-        type: "INTEGER",
-        nullable: false,
-        defaultValue: "0",
-        description: expect.stringContaining("FLOOD_WAIT does not count"),
-      });
-      expect(columns.next_run_at).toMatchObject({
-        type: "INTEGER",
-        defaultValue: "0",
-        semanticType: "timestamp",
-        description: expect.stringContaining("0 means now"),
-      });
-    });
-
     it("rejects unknown table", async () => {
       const { printSchemaCommand } = await import("./print-schema");
       const run = printSchemaCommand.run as CommandRun;

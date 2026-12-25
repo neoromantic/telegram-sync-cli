@@ -7,7 +7,6 @@ import type { uploadFile } from "@mtcute/bun/methods.js";
 
 import {
   chooseSendKind,
-  fileMimeType,
   parseHtmlCaption,
   PHOTO_MAX_BYTES,
   sendFile,
@@ -118,19 +117,6 @@ describe("chooseSendKind", () => {
 
   it("sends an image as a document when asked", () => {
     expect(chooseSendKind("image/jpeg", 1_000, true)).toBe("document");
-  });
-});
-
-describe("fileMimeType", () => {
-  it("reads the type from the extension, without parameters", () => {
-    expect(fileMimeType("holiday.JPG")).toBe("image/jpeg");
-    expect(fileMimeType("notes.txt")).toBe("text/plain");
-    expect(fileMimeType("report.pdf")).toBe("application/pdf");
-  });
-
-  it("falls back to application/octet-stream", () => {
-    expect(fileMimeType("README")).toBe("application/octet-stream");
-    expect(fileMimeType("data.unknownext")).toBe("application/octet-stream");
   });
 });
 

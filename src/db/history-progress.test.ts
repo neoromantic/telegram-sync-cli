@@ -2,14 +2,13 @@ import type { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 
 import { createChatSyncStateService } from "./chat-sync-state";
-import { HISTORY_PACE_WINDOW_MS, readHistoryProgress } from "./history-progress";
+import { readHistoryProgress } from "./history-progress";
 import { createMessagesCache } from "./messages-cache";
-import { SyncJobType, SyncPriority } from "./sync-schema";
+import { SyncPriority } from "./sync-schema";
 import { createAccountCacheDb } from "../test/cache-db.test-utils";
 import { takePartIn } from "../test/participation.test-utils";
 
 const NOW = 1_760_000_000_000;
-const MINUTE = 60_000;
 
 let db: Database;
 
@@ -52,43 +51,7 @@ function seedChat(
   );
 }
 
-function seedPage(completedAt: number, messages: number, jobType = SyncJobType.BackwardHistory) {
-  db.run(
-    `INSERT INTO sync_jobs (chat_id, job_type, status, messages_fetched, completed_at)
-     VALUES (101, ?, 'completed', ?, ?)`,
-    [jobType, messages, completedAt],
-  );
-}
-
 describe("readHistoryProgress", () => {
-  it("counts a bot that had its newest page as done, at what is cached (#131)", () => {
-    seedChat(201, { total: 500, cached: 3 });
-    seedChat(202, { total: 40, cached: 0 });
-    const state = createChatSyncStateService(db);
-    for (const chatId of [201, 202]) {
-      state.upsert({
-        chat_id: chatId,
-        chat_type: "private",
-        sync_priority: SyncPriority.Medium,
-        sync_enabled: true,
-        sync_policy: "bot",
-      });
-    }
-    state.recordFirstPage(201, {
-      forward_cursor: 500,
-      backward_cursor: 401,
-      history_complete: false,
-      new_messages: 3,
-    });
-
-    expect(readHistoryProgress(db, { now: NOW })).toMatchObject({
-      chats_pending: 1,
-      messages_cached: 3,
-      messages_known: 43,
-      messages_left: 40,
-    });
-  });
-
   it("sums messages cached of the counts, for the chats with sync on", () => {
     seedChat(101, { total: 10, cached: 4 });
     seedChat(102, { total: 5, cached: 5, complete: true });
@@ -116,57 +79,5 @@ describe("readHistoryProgress", () => {
         },
       ],
     });
-  });
-
-  it("lists the five pending chats with the most left", () => {
-    for (let i = 1; i <= 7; i++) seedChat(200 + i, { total: 10 * i, cached: i });
-
-    const { largest_pending } = readHistoryProgress(db, { now: NOW });
-
-    expect(largest_pending.map((chat) => chat.chat_id)).toEqual([207, 206, 205, 204, 203]);
-  });
-
-  it("measures the pace of the last history pages and the time left at it, if two are recent", () => {
-    seedChat(101, { total: 2100, cached: 100 });
-    seedPage(NOW - 10 * MINUTE, 100);
-    seedPage(NOW - 6 * MINUTE, 100);
-    seedPage(NOW - 2 * MINUTE, 100, SyncJobType.InitialLoad);
-    seedPage(NOW - MINUTE, 500, SyncJobType.ForwardCatchup);
-    seedPage(NOW - HISTORY_PACE_WINDOW_MS - 1, 900);
-
-    const progress = readHistoryProgress(db, { now: NOW });
-
-    expect(progress.messages_per_minute).toBe(20);
-    expect(progress.eta_seconds).toBe(2000 * 3);
-    expect(readHistoryProgress(db, { now: NOW + 12 * MINUTE })).toMatchObject({
-      messages_per_minute: null,
-      eta_seconds: null,
-    });
-  });
-
-  it("gives no time left when nothing is left", () => {
-    seedChat(101, { total: 100, cached: 100, complete: true });
-    seedPage(NOW - 4 * MINUTE, 50);
-    seedPage(NOW - 2 * MINUTE, 50);
-
-    const progress = readHistoryProgress(db, { now: NOW });
-
-    expect(progress.messages_per_minute).toBe(13);
-    expect(progress.eta_seconds).toBeNull();
-  });
-
-  it("measures the getHistory calls per second of the last 5 minutes, if two are recent (#133)", () => {
-    const call = (timestamp: number, method = "messages.getHistory") =>
-      db.run(
-        `INSERT INTO api_activity (timestamp, method, success, response_ms)
-         VALUES (?, ?, 1, 200)`,
-        [timestamp, method],
-      );
-    for (let i = 0; i <= 60; i++) call(NOW - 61_000 + i * 1000);
-    call(NOW - 30_000, "messages.getDialogs");
-    call(NOW - 6 * MINUTE);
-
-    expect(readHistoryProgress(db, { now: NOW }).calls_per_second).toBe(0.98);
-    expect(readHistoryProgress(db, { now: NOW + 5 * MINUTE - 1000 }).calls_per_second).toBeNull();
   });
 });

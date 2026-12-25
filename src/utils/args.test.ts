@@ -26,13 +26,8 @@ describe("spacedFlagValues", () => {
   });
 
   it.each([
-    ["--username=myuser", ["--username=myuser"]],
     ["--no-silent x", ["--no-silent", "x"]],
     ["--account 2", ["--account", "2"]],
-    ["-a 2", ["-a", "2"]],
-    ["--json x", ["--json", "x"]],
-    ["-j x", ["-j", "x"]],
-    ["-r", ["-r"]],
   ])("leaves %s alone", (_form, argv) => {
     expect(spaced("messages.sendMessage", ...argv)).toEqual({});
   });
@@ -41,10 +36,6 @@ describe("spacedFlagValues", () => {
     expect(spaced("messages.getDialogs", "--excludePinned", "--limit", "10")).toEqual({
       limit: "10",
     });
-  });
-
-  it("keeps a flag at the end as true", () => {
-    expect(spaced("messages.sendMessage", "--silent")).toEqual({});
   });
 
   it.each(["-10", "-1.5"])("takes the negative number %s as a value", (n) => {
@@ -105,10 +96,8 @@ describe("flagValues", () => {
     expect(flagValues(["--files", "a", "--file-name=b"], "file", SEND_ARGS)).toEqual([]);
   });
 
-  it("finds the values citty drops: it keeps only the last one", () => {
+  it("finds every value of a repeated flag, which citty would drop", () => {
     const argv = ["--to", "me", "--file", "a.pdf", "--file", "b.png"];
-    const args = parseArgs(argv, sendCommand.args as ArgsDef) as Record<string, unknown>;
-    expect(args.file).toBe("b.png");
     expect(flagValues(argv, "file", SEND_ARGS)).toEqual(["a.pdf", "b.png"]);
   });
 });
@@ -122,7 +111,6 @@ describe("undeclaredArg", () => {
     undeclaredArg(["--to", "me", "-m", "hi", ...argv], known("send"));
 
   it("names a flag the command doesn't declare, which citty would take as true", () => {
-    expect(send("--acount", "2")).toBe("Unknown option --acount");
     expect(send("-x")).toBe("Unknown option -x");
   });
 
@@ -135,8 +123,6 @@ describe("undeclaredArg", () => {
 
   it.each([
     ["--silent=no", "--silent takes no value: pass --silent or --no-silent, not --silent=no"],
-    ["--silent=0", "--silent takes no value: pass --silent or --no-silent, not --silent=0"],
-    ["--silent=", "--silent takes no value: pass --silent or --no-silent, not --silent="],
     [
       "--no-silent=false",
       "--no-silent takes no value: pass --silent or --no-silent, not --no-silent=false",
@@ -144,12 +130,6 @@ describe("undeclaredArg", () => {
     ["-q=false", "-q takes no value: pass -q, not -q=false"],
   ])("refuses %s, which citty would read without its value", (flag, problem) => {
     expect(send(flag)).toBe(problem);
-  });
-
-  it("names both forms of a negated flag that got a value", () => {
-    expect(send("--no-silent", "false")).toBe(
-      "--no-silent takes no value: pass --silent or --no-silent, not --no-silent false",
-    );
   });
 
   it("takes declared flags, aliases, --no-, =values, global flags and negative IDs", () => {

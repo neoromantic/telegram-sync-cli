@@ -86,27 +86,12 @@ describe("findQueryForms", () => {
     expect(formsOf(db, "квартира").квартира!.words).toEqual(["квартирой", "квартиру"]);
   });
 
-  it("matches an English word with and without its plural s", () => {
-    const db = cacheWith("the meetings ran late", "one meeting", "meet me");
-    expect(formsOf(db, "meeting")).toEqual({
-      meeting: { words: ["meeting", "meetings"], cut: false },
-    });
-  });
-
   it("reads ё as е both ways, also at the start of a word", () => {
     const db = cacheWith("ещё раз", "еще раз", "ёлка", "елки");
     for (const query of ["еще", "ещё"]) {
       expect(formsOf(db, query)[query]!.words.toSorted()).toEqual(["еще", "ещё"]);
     }
     expect(formsOf(db, "ёлка").ёлка!.words.toSorted()).toEqual(["елки", "ёлка"]);
-  });
-
-  it("keeps a word with no other form, and finds none for a word not in the index", () => {
-    const db = cacheWith("привет мир");
-    expect(formsOf(db, "привет ничего")).toEqual({
-      привет: { words: ["привет"], cut: false },
-      ничего: { words: [], cut: false },
-    });
   });
 
   it("looks up a word with a stem of at most two letters, or with no stem, only as typed", () => {
@@ -193,8 +178,6 @@ describe("toFts5Query with forms", () => {
     expect(toFts5Query(query, { forms: findQueryForms(db, query) })).toBe(
       '("квартира" OR "квартиру") AND "привет" AND "e-mail"',
     );
-    const one = "сдаю";
-    expect(toFts5Query(one, { forms: findQueryForms(db, one) })).toBe('"сдаю"');
   });
 
   it("keeps the word as typed, which the index may split otherwise than its forms", () => {

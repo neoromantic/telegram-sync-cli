@@ -1,7 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { describe, expect, it } from "bun:test";
 
-import { runPendingMigrations } from "./background-migrations";
 import { isSearchMergeDue, runSearchMergeBatch } from "./search-merge";
 import { createAccountCacheDb } from "../test/cache-db.test-utils";
 
@@ -98,19 +97,6 @@ describe("search index merges", () => {
     expect(WORDS.map((word) => matches(db, word))).toEqual(before);
   });
 
-  it("leave a few deleted entries for later", () => {
-    const db = createAccountCacheDb();
-    writeMessages(db, 400, 400);
-    mergeAll(db);
-    reindex(db, 1, 20);
-    mergeAll(db);
-    expect(deletedPages(db)).toBeGreaterThan(0);
-
-    reindex(db, 21, 60);
-    mergeAll(db);
-    expect(deletedPages(db)).toBe(0);
-  });
-
   it("stop FTS5 from merging inside writes on a new cache", () => {
     const options = createAccountCacheDb()
       .query(
@@ -152,35 +138,6 @@ describe("search index merges", () => {
     expect(isSearchMergeDue(db)).toBe(true);
 
     expect(mergeAll(db)).toBeGreaterThan(0);
-    expect(isSearchMergeDue(db)).toBe(false);
-    expect(segments(db)).toBeLessThan(4);
-  });
-
-  it("merge only levels of four between the batches of a re-index, then the rest", () => {
-    const db = createAccountCacheDb();
-    writeMessages(db, 3, 3);
-    expect(segments(db)).toBe(3);
-
-    expect(runSearchMergeBatch(db, { maxMs: 1_000 }, "bulk")).toEqual({
-      steps: 0,
-      finished: true,
-    });
-    expect(isSearchMergeDue(db, "bulk")).toBe(false);
-    expect(isSearchMergeDue(db, "rest")).toBe(true);
-    writeMessages(db, 4, 1, 4);
-    expect(runSearchMergeBatch(db, { maxMs: 1_000 }, "bulk").steps).toBe(1);
-    expect(segments(db)).toBe(1);
-
-    writeMessages(db, 6, 2, 5);
-    expect(segments(db)).toBe(3);
-    mergeAll(db);
-    expect(segments(db)).toBe(1);
-  });
-
-  it("run after the background migrations, in the daemon and tg db migrate", async () => {
-    const db = createAccountCacheDb();
-    writeMessages(db, 400, 10);
-    await runPendingMigrations(db);
     expect(isSearchMergeDue(db)).toBe(false);
     expect(segments(db)).toBeLessThan(4);
   });

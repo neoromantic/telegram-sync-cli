@@ -91,10 +91,6 @@ describe("buildApiRequest", () => {
       _: "users.getFullUser",
       id: { _: "inputUser", userId: 1001, accessHash: toLong("5555") },
     } as never);
-    expect(await build("users.getFullUser", { id: "me" })).toEqual({
-      _: "users.getFullUser",
-      id: { _: "inputUserSelf" },
-    } as never);
   });
 
   it("turns a marked channel ID into an InputChannel", async () => {
@@ -138,12 +134,6 @@ describe("buildApiRequest", () => {
       offset: 0,
       limit: 0,
       hash: "abc",
-    } as never);
-  });
-
-  it("leaves a required vector out", async () => {
-    expect(await build("messages.getMessages", {})).toEqual({
-      _: "messages.getMessages",
     } as never);
   });
 

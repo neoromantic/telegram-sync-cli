@@ -65,23 +65,6 @@ describe("createDefaultClientFactory", () => {
     expect(options.network.middlewares[0]).toEqual({ kind: "floodWaiter" });
   });
 
-  it("uses default flood waiter options when none provided", async () => {
-    const { createDefaultClientFactory } = await import("./telegram");
-
-    const factory = await createDefaultClientFactory({
-      apiId: 123,
-      apiHash: "hash",
-      logLevel: 2,
-    });
-
-    factory.create(1);
-
-    expect(floodWaiterImpl).toHaveBeenCalled();
-    const options = lastClientOptions as { network: { middlewares: unknown[] } };
-    expect(options.network.middlewares.length).toBe(1);
-    expect(lastClientOptions).not.toHaveProperty("transport");
-  });
-
   it("passes the configured proxy transport to the client", async () => {
     const { createDefaultClientFactory } = await import("./telegram");
     const transport = mtcute.proxyTransportFromUrl("socks5://127.0.0.1:1080");

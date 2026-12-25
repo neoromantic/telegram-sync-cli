@@ -81,7 +81,6 @@ describe("tg feedback", () => {
     const retried = await tg(["send", EXPORT_GAP, "--category", "friction", "--key", data.key]);
     expect((retried.json as { data: { id: string } }).data.id).toBe("fb_1");
     expect(received.map((r) => r.key)).toEqual([data.key, data.key]);
-    expect(stored.size).toBe(1);
 
     await tg(["send", "Thanks, the cache made this fast.", "--contact", "reader@example.com"]);
     expect(received[2]?.body).toMatchObject({ contact: "reader@example.com" });

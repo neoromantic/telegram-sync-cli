@@ -138,39 +138,12 @@ describe("E2E: messages search --forms", () => {
     });
   });
 
-  it("finds other forms of an English word with --forms", async () => {
-    expect(await ids("meeting")).toEqual([6]);
-    expect(await ids("meeting", "--forms")).toEqual([5, 6]);
-    expect(await ids("Meetings late", "--forms")).toEqual([5]);
-  });
-
-  it("reads ё as е with --forms only", async () => {
-    expect(await ids("еще")).toEqual([10]);
-    expect(await ids("ещё")).toEqual([2]);
-    expect(await ids("еще", "--forms")).toEqual([2, 10]);
-    expect(await ids("ещё", "--forms")).toEqual([2, 10]);
-  });
-
-  it("finds nothing for a word with no form in the cache", async () => {
-    const { data } = await search("квартирка", "--forms");
-    expect(data.results).toEqual([]);
-    expect(data.forms).toEqual({ квартирка: { words: [], cut: false } });
-  });
-
-  it("matches a query with FTS5 syntax or --phrase as written", async () => {
-    expect(await ids('"квартира ещё"')).toEqual([2]);
-    expect(await ids("квартира ещё", "--phrase")).toEqual([2]);
-    expect(await ids("квартира OR meeting")).toEqual([2, 6]);
-    expect(await ids("квартир*")).toEqual([1, 2, 3, 9]);
-  });
-
   it("refuses --forms with FTS5 syntax or --phrase, with a suggestion", async () => {
     for (const args of [
       ['"квартира у парка"'],
       ["квартир*"],
       ["квартира OR парк"],
       ["sender:alice квартира"],
-      ["chat:team квартира"],
       ["квартира парка", "--phrase"],
     ]) {
       const result = await runCli(

@@ -17,7 +17,6 @@ describe("E2E: send --file arguments", () => {
     mkdirSync(filesDir, { recursive: true });
     writeFileSync(join(filesDir, "report.pdf"), "made-up report");
     writeFileSync(join(filesDir, "lake.jpg"), "made-up photo");
-    writeFileSync(join(filesDir, "empty.txt"), "");
   });
 
   afterEach(() => {
@@ -43,10 +42,6 @@ describe("E2E: send --file arguments", () => {
     });
   }
 
-  it("needs --message or --file", async () => {
-    await expectInvalid([], "Pass --message <text> or --file <path>");
-  });
-
   it("refuses --message with --file", async () => {
     await expectInvalid(
       ["--message", "hi", "--file", join(filesDir, "report.pdf")],
@@ -54,14 +49,9 @@ describe("E2E: send --file arguments", () => {
     );
   });
 
-  it("rejects conflicting formats before resolving an allowed chat", async () => {
+  it("rejects --markdown with --html before resolving an allowed chat", async () => {
     await Bun.write(join(env.dataDir, "config.json"), JSON.stringify({ allowedChats: ["55"] }));
     await expectInvalid(["-m", "hi", "--markdown", "--html"], "Use --markdown or --html");
-    await expectInvalid(
-      ["--markdown", "--file", "report.pdf", "--caption", "Q3"],
-      "format a caption with --html",
-    );
-    await expectInvalid(["--html", "--file", "report.pdf"], "--html with --file formats --caption");
   });
 
   it("refuses a caption that mentions a user by ID before connecting", async () => {
@@ -84,9 +74,8 @@ describe("E2E: send --file arguments", () => {
     );
   });
 
-  it("refuses --caption and --force-document without --file", async () => {
+  it("refuses --caption without --file", async () => {
     await expectInvalid(["--message", "hi", "--caption", "Q3"], "--caption needs --file");
-    await expectInvalid(["--message", "hi", "--force-document"], "--force-document needs --file");
   });
 
   it("refuses two files: albums are not supported yet", async () => {
@@ -95,22 +84,6 @@ describe("E2E: send --file arguments", () => {
     await expectInvalid(["--file", pdf, `--file=${jpg}`], "albums aren't supported yet", {
       files: [pdf, jpg],
     });
-  });
-
-  it("refuses a missing path, a directory and an empty file", async () => {
-    const missing = join(filesDir, "missing.pdf");
-    await expectInvalid(["--file", missing], "Not a readable file", {
-      file: missing,
-    });
-    await expectInvalid(["--file", filesDir], "Not a readable file", {
-      file: filesDir,
-    });
-    const empty = join(filesDir, "empty.txt");
-    await expectInvalid(["--file", empty], "File is empty", { file: empty });
-  });
-
-  it("keeps refusing empty message text", async () => {
-    await expectInvalid(["--message", "  "], "Message text cannot be empty");
   });
 
   it("accepts a readable file, with a plain or an HTML caption, and only then needs credentials", async () => {

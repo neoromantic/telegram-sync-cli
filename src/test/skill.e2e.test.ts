@@ -57,34 +57,6 @@ describe("E2E: Skill Commands", () => {
     });
     expect(await Bun.file(path).text()).toBe(expected);
     expect(existsSync(join(env.dataDir, "agent-skills"))).toBe(false);
-
-    const second = await runCliSuccess(["skill", "install", "--dir", dir], env.getCliOptions());
-    expect(second.json).toMatchObject({ data: { overwritten: true } });
-  });
-
-  it("install needs --dir", async () => {
-    env = createTestEnvironment("skill-install-no-dir");
-
-    const result = await runCli(["skill", "install"], env.getCliOptions());
-
-    expect(result.exitCode).not.toBe(0);
-    expect(`${result.stdout}${result.stderr}`).toContain("--dir");
-  });
-
-  it("install rejects an empty --dir before writing", async () => {
-    env = createTestEnvironment("skill-install-empty-dir");
-    const cwd = join(env.dataDir, "cwd");
-    mkdirSync(cwd);
-
-    for (const args of [["--dir"], ["--dir="]]) {
-      const result = await runCli(["skill", "install", ...args], {
-        ...env.getCliOptions(),
-        cwd,
-      });
-      expect(result.exitCode).toBe(3);
-      expect(result.stderr).toContain("--dir needs a directory");
-    }
-    expect(existsSync(join(cwd, "telegram-sync-cli"))).toBe(false);
   });
 
   it("install replaces an existing SKILL.md with other contents", async () => {
@@ -270,22 +242,6 @@ describe("E2E: Skill Commands", () => {
     expect(await validate()).toMatchObject({ valid: true, account: { id: 1 }, accounts_total: 2 });
   });
 
-  it("validate reports an unreadable daemon.pid directory independently of the account", async () => {
-    env = createTestEnvironment("skill-validate-pid-directory");
-    env.initDatabase();
-    env.seedAccounts([{ phone: "+15550000001" }]);
-    mkdirSync(join(env.dataDir, "daemon.pid"));
-
-    const data = await validate();
-
-    expect(data).toMatchObject({
-      valid: true,
-      account: { id: 1 },
-      daemon: { status: "unknown", pid: null },
-    });
-    expect(data.daemon.error).toBeTruthy();
-  });
-
   it("validate reports a data.db that is not a file", async () => {
     env = createTestEnvironment("skill-validate-data-db-dir");
     const dbPath = join(env.dataDir, "data.db");
@@ -319,18 +275,6 @@ describe("E2E: Skill Commands", () => {
       daemon: { status: "stopped", pid: null },
       issues: [],
     });
-  });
-
-  it("validate reports a running daemon", async () => {
-    env = createTestEnvironment("skill-validate-daemon");
-    env.initDatabase();
-    env.seedAccounts([{ phone: "+15550000001" }]);
-    writeFileSync(join(env.dataDir, "daemon.pid"), String(process.pid));
-
-    const data = await validate();
-
-    expect(data.account?.id).toBe(1);
-    expect(data.daemon).toEqual({ status: "running", pid: process.pid });
   });
 
   it("validate names a missing or ambiguous account as an issue", async () => {

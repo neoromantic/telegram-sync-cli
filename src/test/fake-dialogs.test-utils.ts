@@ -1,11 +1,4 @@
-import {
-  Chat,
-  Dialog,
-  PeersIndex,
-  type RpcCallOptions,
-  type TelegramClient,
-  type tl,
-} from "@mtcute/bun";
+import { Chat, type Dialog, type RpcCallOptions, type TelegramClient, type tl } from "@mtcute/bun";
 
 import { toLong } from "../utils/long";
 import { waitLikeFloodWait } from "./flood-wait.test-utils";
@@ -100,43 +93,6 @@ export function fakeDialog(input: FakeDialogInput) {
       : null,
     isArchived: input.archived ?? false,
   } as unknown as Dialog;
-}
-
-export interface CommunityDialogInput {
-  /** Raw community ID, a channel ID */
-  id: number;
-  title?: string;
-  accessHash: string;
-}
-
-/**
- * A real mtcute Dialog for a community, so `peer.chatType` is what mtcute
- * reports. It always has an access hash: `lastMessage` reads `peer.id`,
- * which throws without one.
- */
-export function communityDialog({
-  id,
-  title = "Example Community",
-  accessHash,
-}: CommunityDialogInput) {
-  return new Dialog(
-    {
-      _: "dialog",
-      peer: { _: "peerChannel", channelId: id },
-      topMessage: 0,
-      readInboxMaxId: 0,
-      readOutboxMaxId: 0,
-      unreadCount: 0,
-      unreadMentionsCount: 0,
-      unreadReactionsCount: 0,
-      notifySettings: { _: "peerNotifySettings" },
-    } as tl.RawDialog,
-    PeersIndex.from({
-      users: [],
-      chats: [fakeRawCommunity({ id, title, accessHash })],
-    }),
-    new Map(),
-  );
 }
 
 export interface FakeDialogClientOptions {

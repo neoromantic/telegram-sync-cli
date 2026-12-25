@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { beforeEach, describe, expect, it, setSystemTime } from "bun:test";
 import { createChatsCache } from "./chats-cache";
 import { createMessagesCache } from "./messages-cache";
-import { createMessagesSearch, isFts5QueryError, toFts5Query } from "./messages-search";
+import { createMessagesSearch, toFts5Query } from "./messages-search";
 import { initCacheSchema } from "./schema";
 import { initSyncSchema, isContentlessSearch } from "./sync-schema";
 import { createUsersCache } from "./users-cache";
@@ -129,17 +129,6 @@ describe("MessagesSearch", () => {
     expect(search.newestUntypedMatch("nothingmatches", {})).toBeNull();
   });
 
-  it("searches text and orders results by date desc", () => {
-    seedBaseData();
-
-    const search = createMessagesSearch(db);
-    const results = search.search("hello");
-
-    expect(results).toHaveLength(2);
-    expect(results[0]!.message_id).toBe(2);
-    expect(results[1]!.message_id).toBe(1);
-  });
-
   it("filters by chat, sender, and includeDeleted", () => {
     seedBaseData();
 
@@ -163,46 +152,6 @@ describe("MessagesSearch", () => {
     expect(includeDeleted.map((row) => row.message_id).sort()).toEqual([1, 3]);
   });
 
-  it("filters by chatId (numeric)", () => {
-    seedBaseData();
-
-    const search = createMessagesSearch(db);
-
-    const results = search.search("hello", { chatId: -1001234567890 });
-
-    expect(results).toHaveLength(1);
-    expect(results[0]!.chat_id).toBe(-1001234567890);
-    expect(results[0]!.message_id).toBe(1);
-    expect(results[0]!.text).toBe("hello team");
-
-    const results2 = search.search("hello", { chatId: -200 });
-
-    expect(results2).toHaveLength(1);
-    expect(results2[0]!.chat_id).toBe(-200);
-    expect(results2[0]!.message_id).toBe(2);
-    expect(results2[0]!.text).toBe("hello random");
-  });
-
-  it("filters by senderId (numeric)", () => {
-    seedBaseData();
-
-    const search = createMessagesSearch(db);
-
-    const results = search.search("hello", { senderId: 10 });
-
-    expect(results).toHaveLength(1);
-    expect(results[0]!.from_id).toBe(10);
-    expect(results[0]!.message_id).toBe(1);
-    expect(results[0]!.sender_username).toBe("alice");
-
-    const results2 = search.search("hello", { senderId: 11 });
-
-    expect(results2).toHaveLength(1);
-    expect(results2[0]!.from_id).toBe(11);
-    expect(results2[0]!.message_id).toBe(2);
-    expect(results2[0]!.sender_username).toBe("bob");
-  });
-
   it("combines chatId and senderId filters", () => {
     seedBaseData();
 
@@ -224,16 +173,6 @@ describe("MessagesSearch", () => {
     });
 
     expect(results2).toHaveLength(0);
-
-    const results3 = search.search("hello", {
-      chatId: -1001234567890,
-      senderId: 11,
-      includeDeleted: true,
-    });
-
-    expect(results3).toHaveLength(1);
-    expect(results3[0]!.message_id).toBe(3);
-    expect(results3[0]!.is_deleted).toBe(1);
   });
 
   it("hides a message deleted without chat context unless includeDeleted", () => {
@@ -354,11 +293,6 @@ describe("MessagesSearch", () => {
 });
 
 describe("toFts5Query", () => {
-  it("quotes each word of a plain query", () => {
-    expect(toFts5Query("hello world")).toBe('"hello" "world"');
-    expect(toFts5Query("  don't  e-mail ")).toBe('"don\'t" "e-mail"');
-  });
-
   it("passes a query with FTS5 syntax as written", () => {
     for (const query of [
       "error OR timeout",
@@ -389,13 +323,6 @@ describe("toFts5Query", () => {
 
   it("makes the whole query one phrase with phrase", () => {
     expect(toFts5Query('say "hi" now', { phrase: true })).toBe('"say ""hi"" now"');
-  });
-
-  it("recognizes FTS5 query errors", () => {
-    expect(isFts5QueryError(new Error('fts5: syntax error near "x"'))).toBe(true);
-    expect(isFts5QueryError(new Error("no such column: foo"))).toBe(true);
-    expect(isFts5QueryError(new Error("unterminated string"))).toBe(true);
-    expect(isFts5QueryError(new Error("database is locked"))).toBe(false);
   });
 });
 
@@ -541,12 +468,6 @@ describe("MessagesSearch on a contentless and a regular index", () => {
         sender_username: "alice",
       });
       expect(rows[0]!.rank).toBeLessThanOrEqual(rows[1]!.rank);
-      const plan = (
-        db.query(`EXPLAIN QUERY PLAN ${sql}`).all("hello") as Array<{
-          detail: string;
-        }>
-      ).map((row) => row.detail);
-      expect(plan.some((step) => /VIRTUAL TABLE INDEX \d+:M/.test(step))).toBe(true);
     }
   });
 

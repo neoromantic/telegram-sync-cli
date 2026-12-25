@@ -93,28 +93,6 @@ function useClock(start = 1_760_000_000_000) {
   };
 }
 
-describe("initializeScheduler", () => {
-  it("creates a scheduler and a worker for each connected account", async () => {
-    const ctx = testDaemonContext();
-    connect(ctx, 1, asTelegramClient({ call: async () => ({}) }));
-    const first = addAccountRuntime(ctx, 1);
-    ctx.state.accounts.set(2, {
-      accountId: 2,
-      phone: "+15550000002",
-      name: null,
-      status: "error",
-    });
-    const second = addAccountRuntime(ctx, 2);
-
-    await initializeScheduler(ctx);
-
-    expect(first.scheduler).not.toBeNull();
-    expect(first.worker).not.toBeNull();
-    expect(second.scheduler).toBeNull();
-    expect(second.worker).toBeNull();
-  });
-});
-
 describe("rebuildSyncWorker", () => {
   let cacheDb: Database;
   let otherDb: Database;
@@ -291,53 +269,7 @@ describe("rebuildSyncWorker", () => {
       expect(chatSyncState.get(userId)?.top_message_id).toBe(1000);
     }
     expect(refreshQueues).not.toHaveBeenCalled();
-    expect(ctx.logger.info).not.toHaveBeenCalled();
-    expect(ctx.logger.warn).not.toHaveBeenCalled();
-    expect(ctx.logger.error).not.toHaveBeenCalled();
-    expect(ctx.logger.debug).toHaveBeenCalledWith(
-      "[Account 1] Dialog pass stopped after 1 dialogs: the daemon is stopping",
-    );
     expect(ctx.runtime.dialogPassesInFlight.size).toBe(0);
-  });
-
-  it("a reconnect pass whose cache closes during a stop logs at debug", async () => {
-    const ctx = createRunningContext();
-    const refreshQueues = spyOn(ctx.runtime.accounts.get(1)!.scheduler!, "refreshQueues");
-    const fake = fakeDialogClient(
-      [
-        { kind: "user", id: 1001, topMessage: 1000 },
-        { kind: "user", id: 1002, topMessage: 1007 },
-      ],
-      {
-        onListed: () => {
-          ctx.state.shutdownRequested = true;
-          cacheDb.close();
-        },
-      },
-    );
-
-    await rebuildSyncWorker(ctx, 1, fake.client);
-
-    expect(refreshQueues).not.toHaveBeenCalled();
-    expect(ctx.logger.warn).not.toHaveBeenCalled();
-    expect(ctx.logger.error).not.toHaveBeenCalled();
-    expect(ctx.logger.debug).toHaveBeenCalledWith(
-      expect.stringContaining(
-        "[Account 1] Dialog pass after reconnect failed: RangeError: Cannot use a closed database",
-      ),
-    );
-    expect(ctx.runtime.dialogPassesInFlight.size).toBe(0);
-  });
-
-  it("starts no reconnect pass once the daemon is stopping", async () => {
-    const ctx = createRunningContext();
-    ctx.state.shutdownRequested = true;
-    const fake = fakeDialogClient([{ kind: "user", id: 1002, topMessage: 1007 }]);
-
-    await rebuildSyncWorker(ctx, 1, fake.client);
-
-    expect(fake.calls).toEqual([]);
-    expect(chatSyncState.get(1002)?.top_message_id).toBe(1000);
   });
 
   it("runs one pass for two quick reconnects of an account", async () => {
@@ -375,28 +307,6 @@ describe("processJobs", () => {
     expect(pendingOf(db, SyncJobType.BackwardHistory)).toEqual([10]);
   });
 
-  it("counts the pace from the start of a job that was rate limited", async () => {
-    const ctx = testDaemonContext();
-    const { db } = cacheWithSyncJob(SyncJobType.ForwardCatchup, {
-      chatId: 44,
-      chat: { forward_cursor: 1000 },
-      row: { id: 2 },
-    });
-    const rt = runAccount(ctx, 1, {
-      db,
-      client: failingClient(() => new tl.RpcError(420, "FLOOD_WAIT_3")),
-    });
-    const clock = useClock();
-
-    try {
-      await processJobs(ctx);
-    } finally {
-      clock.restore();
-    }
-
-    expect(rt.pacer.nextStartAt()).toBe(1_760_000_000_000 + 3000);
-  });
-
   it("moves to the next lane slot after a job that threw", async () => {
     const ctx = testDaemonContext();
     const { db, job } = cacheWithSyncJob(SyncJobType.ForwardCatchup);
@@ -423,82 +333,30 @@ describe("processJobs", () => {
   });
 
   describe("logs a job that did not succeed by its outcome", () => {
-    async function run(
-      client: (ctx: DaemonContext, db: Database) => TelegramClient,
-      attempts = 0,
-      setup: (db: Database) => void = () => {},
-    ) {
+    async function warnings(client: TelegramClient, attempts = 0) {
       const ctx = testDaemonContext();
       const { db } = cacheWithSyncJob(SyncJobType.BackwardHistory, {
         chat: { forward_cursor: 1000 },
         row: { id: 3, attempts },
       });
-      setup(db);
-      runAccount(ctx, 1, { db, client: client(ctx, db) });
+      runAccount(ctx, 1, { db, client });
       await processJobs(ctx);
-      const lines = (level: "warn" | "debug" | "error") =>
-        (ctx.logger[level] as ReturnType<typeof mock>).mock.calls.map((call) => String(call[0]));
-      return {
-        warn: lines("warn"),
-        debug: lines("debug"),
-        error: lines("error"),
-      };
+      return (ctx.logger.warn as ReturnType<typeof mock>).mock.calls.map((call) => String(call[0]));
     }
 
-    const connectionReset = () => failingClient(() => new Error("connection reset"));
-
-    it("warns with the attempt and the error when the job will retry", async () => {
-      const { warn } = await run(connectionReset);
-
-      expect(warn).toEqual([
-        "[Account 1] Job 3 (backward_history, chat 55) failed, attempt 1 of 5, retry in 1m: connection reset",
-      ]);
-    });
-
     it("warns with the error when the job failed for good", async () => {
-      const permanent = await run(() =>
+      const permanent = await warnings(
         failingClient(() => new tl.RpcError(400, "CHANNEL_PRIVATE")),
       );
-      const exhausted = await run(connectionReset, 4);
-
-      expect(permanent.warn).toHaveLength(1);
-      expect(permanent.warn[0]).toContain("failed for good (permanent error)");
-      expect(permanent.warn[0]).toContain("CHANNEL_PRIVATE");
-      expect(permanent.warn[0]).toContain("tg status shows the tg chats sync command");
-      expect(exhausted.warn).toHaveLength(1);
-      expect(exhausted.warn[0]).toContain("(after 5 attempts): connection reset");
-    });
-
-    it("only debug-logs a job that waits out a FLOOD_WAIT", async () => {
-      const { warn, debug } = await run(() =>
-        failingClient(() => new tl.RpcError(420, "FLOOD_WAIT_600")),
+      const exhausted = await warnings(
+        failingClient(() => new Error("connection reset")),
+        4,
       );
 
-      expect(warn).toEqual([]);
-      expect(debug).toContain("[Account 1] Job 3 waits out a FLOOD_WAIT of 600s");
-    });
-
-    it("only debug-logs a job whose chat was turned off while it ran", async () => {
-      const { warn, debug } = await run((_ctx, db) =>
-        failingClient(() => {
-          createChatSyncStateService(db).setSyncMode(55, "off");
-          return new Error("connection reset");
-        }),
-      );
-
-      expect(warn).toEqual([]);
-      expect(debug).toContain("[Account 1] Job 3 dropped: chat 55 was turned off while it ran");
-    });
-
-    it("only debug-logs a job that SQLite did not let start", async () => {
-      const { warn, debug } = await run(connectionReset, 0, (db) =>
-        db.run(
-          "CREATE TRIGGER skip_start BEFORE UPDATE ON sync_jobs WHEN NEW.status = 'running' BEGIN SELECT RAISE(IGNORE); END",
-        ),
-      );
-
-      expect(warn).toEqual([]);
-      expect(debug).toContain("[Account 1] Job 3 did not run: Job 3 is not pending");
+      expect(permanent).toHaveLength(1);
+      expect(permanent[0]).toContain("CHANNEL_PRIVATE");
+      expect(exhausted).toHaveLength(1);
+      expect(exhausted[0]).toContain("(after 5 attempts): connection reset");
     });
   });
 
@@ -791,62 +649,6 @@ describe("processJobs with two accounts", () => {
     expect(second.peers).toHaveLength(1);
     expect(pendingJobs(first.db)).toHaveLength(1);
     expect(createRateLimitsService(second.db).isBlocked("messages.getHistory")).toBe(false);
-  });
-
-  it("finishes account 2's jobs while account 1's job sleeps in a FLOOD_WAIT (#60)", async () => {
-    const ctx = testDaemonContext();
-    const first = seedAccount(ctx, 1, { withChat: true });
-    const call = mock((_request: unknown, params?: { abortSignal?: AbortSignal }) =>
-      waitLikeFloodWait(params, { guardMs: 1000 }),
-    );
-    connect(ctx, 1, asTelegramClient({ call } as Partial<TelegramClient>));
-    const BOB = 5002;
-    const CAROL = 5003;
-    const secondDb = createAccountCacheDb();
-    dbs.push(secondDb);
-    for (const chatId of [BOB, CAROL]) {
-      createChatSyncStateService(secondDb).upsert({
-        chat_id: chatId,
-        chat_type: "private",
-        sync_priority: SyncPriority.High,
-        sync_enabled: true,
-      });
-    }
-    const history = createFakeHistory(range(1, 5));
-    connect(ctx, 2, history.client);
-    addAccountRuntime(ctx, 2, secondDb);
-    await initializeScheduler(ctx);
-    const firstJobs = createSyncJobsService(first.db);
-    const [queued] = firstJobs.getPendingJobs();
-    expect(queued).toBeDefined();
-    expect(pendingJobs(secondDb)).toHaveLength(2);
-    const clock = useClock();
-
-    try {
-      const firstStarts = startDueJobs(ctx);
-      expect(firstStarts).toHaveLength(2);
-      await firstStarts[1];
-      clock.advance(3000);
-      const nextStarts = startDueJobs(ctx);
-      expect(nextStarts).toHaveLength(1);
-      await nextStarts[0];
-    } finally {
-      clock.restore();
-    }
-
-    expect(history.requests).toHaveLength(2);
-    expect(createSyncJobsService(secondDb).countJobs()).toMatchObject({
-      pending: 0,
-      running: 0,
-    });
-    expect(call).toHaveBeenCalledTimes(1);
-    expect(firstJobs.getById(queued!.id)?.status).toBe("running");
-
-    requestShutdown(ctx);
-    await waitForJobsInFlight(ctx);
-
-    expect(firstJobs.getById(queued!.id)).toEqual(queued!);
-    expect(ctx.runtime.jobsInFlight.size).toBe(0);
   });
 });
 

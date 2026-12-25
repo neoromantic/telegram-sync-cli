@@ -18,7 +18,6 @@ import { BACKGROUND_MIGRATIONS } from "./raw-json-migrations";
 import { extractAttachment } from "../utils/attachment";
 import { resolveRawMessageType } from "../utils/message-type";
 import { toRawJson } from "../utils/raw-json";
-import { createAccountCacheDb } from "../test/cache-db.test-utils";
 import {
   OLD_FORM_CHAT_ID,
   oldFormChats,
@@ -381,15 +380,6 @@ describe("batch limits", () => {
   });
 });
 
-describe("a new cache", () => {
-  it("registers every migration as done", () => {
-    const db = createAccountCacheDb();
-    for (const status of readMigrationStatus(db)) {
-      expect(status).toMatchObject({ state: "done", done: 0, total: 0 });
-    }
-  });
-});
-
 const SLOW_BATCH_MS = 100;
 
 const MIGRATE_SCRIPT = `
@@ -512,7 +502,7 @@ describe("a writer in another process next to tg db migrate", () => {
     expect(result.status.state).toBe("done");
     expect(result.status.done).toBe(result.status.total!);
     expect(result.status.done).toBeGreaterThanOrEqual(70);
-  });
+  }, 20_000);
 
   it("without the daemon, is never refused: it gets in within a second of work", async () => {
     const result = await writeNextToMigrate(dir, {

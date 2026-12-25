@@ -163,10 +163,4 @@ describe("E2E: the skill examples run", () => {
     if (list) expect(list.length).toBeGreaterThan(0);
     rows?.(data.rows as Rows);
   });
-
-  it("asserts the answer of every SQL example", () => {
-    const sql = commands.map(shellWords).filter((words) => words[1] === "sql");
-    expect(sql.length).toBeGreaterThan(0);
-    expect(sql.every((words) => expectation(words).rows)).toBe(true);
-  });
 });

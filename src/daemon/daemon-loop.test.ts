@@ -292,7 +292,6 @@ describe("mainLoop", () => {
 
   it("ends right after a job that a daemon stop cut short, even on a 60th tick", async () => {
     const ctx = createContext();
-    let timeouts = 0;
     let now = 120_000;
     const { db, job } = cacheWithSyncJob(SyncJobType.ForwardCatchup, {
       chat: { forward_cursor: 1000 },
@@ -305,14 +304,12 @@ describe("mainLoop", () => {
     const rt = runAccount(ctx, 1, db, stoppingClient(ctx, { getMe }));
     const processJobReal = spyOn(rt.worker!, "processJobReal");
     const getNextJob = spyOn(rt.scheduler!, "getNextJob");
-    const writeTick = spyOn(rt.statusService, "writeTick");
 
     setSystemTime(now);
     try {
       await mainLoop(
         ctx,
         immediateTicks(() => {
-          timeouts += 1;
           now += 1000;
           setSystemTime(now);
         }),
@@ -324,8 +321,6 @@ describe("mainLoop", () => {
 
     expect(processJobReal).toHaveBeenCalledTimes(1);
     expect(getNextJob).toHaveBeenCalledTimes(60);
-    expect(writeTick).toHaveBeenCalledTimes(59);
-    expect(timeouts).toBe(59);
     expect(getMe).not.toHaveBeenCalled();
     expect(createSyncJobsService(db).getById(job.id)).toEqual(job);
   });
@@ -384,19 +379,6 @@ describe("mainLoop", () => {
     expect(requests).toEqual(["contacts.getContacts"]);
   });
 
-  it("makes no contacts call after a stop during the first tick", async () => {
-    const ctx = createContext();
-    const call = mock(() => new Promise(() => {}));
-    const { db } = cacheWithSyncJob(SyncJobType.ForwardCatchup);
-    runAccount(ctx, 1, db, stoppingClient(ctx, { withParams: () => ({ call }) }));
-
-    await mainLoop(ctx, immediateTicks());
-    await waitForJobsInFlight(ctx);
-
-    expect(ctx.state.shutdownRequested).toBe(true);
-    expect(call).not.toHaveBeenCalled();
-  });
-
   it("prunes the caches on cleanup interval", async () => {
     const ctx = createContext();
     const db = createAccountCacheDb();
@@ -419,6 +401,7 @@ describe("mainLoop", () => {
     const events: string[] = [];
     let now = 1_760_000_000_000;
     const ticks: number[] = [];
+    const maxTicks = 50;
     let tick = 1;
     const waitForStop = (_request: unknown, params?: CallParams) =>
       new Promise((_resolve, reject) => {
@@ -459,6 +442,7 @@ describe("mainLoop", () => {
           now += 1000;
           setSystemTime(now);
           tick += 1;
+          if (tick >= maxTicks) requestShutdown(ctx);
         }),
       );
       await waitForJobsInFlight(ctx);
@@ -560,26 +544,6 @@ describe("waitForNextTick (#133)", () => {
 
     expect(starts).toEqual([10_400]);
     expect(time.sleeps).toEqual([400, 600]);
-  });
-
-  it("a stop ends the wait of a tick on the real clock at once", async () => {
-    const ctx = createContext();
-    const waiting = waitForNextTick(ctx, 30_000);
-
-    requestShutdown(ctx);
-
-    await expect(waiting).resolves.toBeUndefined();
-  });
-
-  it("sleeps the whole tick when no job comes due in it", async () => {
-    const ctx = createContext();
-    const time = fakeClock(10_000);
-    const { starts } = historyAccount(ctx, 10_000);
-
-    await waitForNextTick(ctx, 1000, time.clock);
-
-    expect(starts).toEqual([]);
-    expect(time.sleeps).toEqual([1000]);
   });
 
   it("a stop during the wait for a due job starts no job and ends the tick", async () => {

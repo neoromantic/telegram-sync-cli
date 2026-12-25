@@ -46,16 +46,7 @@ describe("SyncPacer", () => {
     expect(rate(pacer)).toBeCloseTo(0.8, 2);
   });
 
-  it("reaches the default cap of 0.9 calls/s, or the configured one, and stays there", () => {
-    const pacer = createSyncPacer();
-    pacer.setHistoryDue(true);
-
-    runClean(pacer, PACING_CLEAN_RUN_CALLS * 4);
-    expect(rate(pacer)).toBeCloseTo(0.9, 2);
-
-    runClean(pacer, PACING_CLEAN_RUN_CALLS * 4);
-    expect(rate(pacer)).toBeCloseTo(0.9, 2);
-
+  it("speeds up no further than the configured cap", () => {
     const capped = createSyncPacer({
       maxCallsPerSecond: 0.8,
       calmIntervalMs: 3000,

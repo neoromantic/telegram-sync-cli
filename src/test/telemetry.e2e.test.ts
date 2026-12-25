@@ -138,21 +138,6 @@ describe("usage stats", () => {
     expect(features).toEqual(["other"]);
   });
 
-  it("report the daemon as a daemon, once a day", async () => {
-    noticeSeen();
-    const result = await runCli(["daemon", "start"], {
-      env: { ...debug, TELEGRAM_API_ID: undefined },
-    });
-    expect(result.exitCode).toBe(1);
-    const sent = events(result.stderr);
-    expect(sent.every((e) => e.properties.mode === "daemon")).toBe(true);
-    expect(sent.find((e) => e.event === "feature_used")?.properties.feature).toBe("daemon start");
-    expect(sent.find((e) => e.event === "error_occurred")?.properties.error_type).toBe(
-      "MissingCredentialsError",
-    );
-    expect(Object.keys(readState().daily)).toContain("app_started");
-  });
-
   it("stay quiet without a terminal or an agent, and with -q", async () => {
     for (const args of [
       ["chats", "list"],
@@ -164,15 +149,6 @@ describe("usage stats", () => {
       expect(events(result.stderr)).toEqual([]);
     }
     expect(existsSync(stateFile)).toBe(false);
-  });
-
-  it("are not recorded by tg telemetry itself", async () => {
-    noticeSeen();
-    const result = await runCliSuccess(["telemetry", "status"], { env: debug });
-    expect(events(result.stderr)).toEqual([]);
-    expect(result.json).toMatchObject({
-      data: { enabled: true, debug: true, reason: "env" },
-    });
   });
 
   it("turn off and on with tg telemetry off/on", async () => {

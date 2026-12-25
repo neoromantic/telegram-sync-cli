@@ -14,13 +14,11 @@ export interface FloodWaitOptions {
    * signal, which mtcute ignores
    */
   onWait?: () => void;
-  /** How long the wait may last before it fails the test */
-  guardMs?: number;
 }
 
 export function waitLikeFloodWait(
   params: { abortSignal?: AbortSignal } | undefined,
-  { onWait, guardMs = 1500 }: FloodWaitOptions = {},
+  { onWait }: FloodWaitOptions = {},
 ) {
   return new Promise<never>((_resolve, reject) => {
     const signal = params?.abortSignal;
@@ -34,6 +32,6 @@ export function waitLikeFloodWait(
       once: true,
     });
     if (onWait) timers.push(setTimeout(onWait, 5));
-    timers.push(setTimeout(() => settle(new Error("FLOOD_WAIT was not cut short")), guardMs));
+    timers.push(setTimeout(() => settle(new Error("FLOOD_WAIT was not cut short")), 1500));
   });
 }

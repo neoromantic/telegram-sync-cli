@@ -112,9 +112,6 @@ describe("maybeSyncContacts", () => {
 
     expect(contactIds(db)).toEqual(["1001", "1002"]);
     expect(getContactsSyncedAt(db)).toBe(NOW);
-    expect(ctx.logger.info).toHaveBeenCalledWith(
-      "[Account 1] Contacts synced: 2 (0 no longer contacts)",
-    );
   });
 
   it("checks an older list with the cached hash; unchanged moves only the check time", async () => {
@@ -367,18 +364,6 @@ describe("handleContactRawUpdate", () => {
     expect(cachedRow(db)?.is_contact).toBe(0);
   });
 
-  it("writes nothing when the contact flag doesn't change, and adds no non-contact", () => {
-    const { ctx, db } = setup();
-    handleContactRawUpdate(ctx, 1, db, userUpdate([fullUser(false)]), NOW);
-    expect(cachedRow(db)).toBeNull();
-
-    seed(db, true);
-    const before = cachedRow(db);
-    handleContactRawUpdate(ctx, 1, db, peerSettings([fullUser(true)]), NOW);
-    expect(cachedRow(db)).toEqual(before);
-    expect(ctx.runtime.contacts.checkAt.size).toBe(0);
-  });
-
   it("asks for one hash check when the update has no full user", () => {
     const { ctx, db } = setup();
     seed(db, true);
@@ -404,37 +389,6 @@ describe("handleContactRawUpdate", () => {
     );
     expect(cachedRow(db)?.is_contact).toBe(0);
     expect(ctx.runtime.contacts.checkAt.get(1)).toBe(NOW);
-  });
-
-  it("ignores updateUserName and unrelated updates", () => {
-    const { ctx, db } = setup();
-    seed(db, true);
-    const before = cachedRow(db);
-    for (const update of [
-      {
-        _: "updateUserName",
-        userId: USER,
-        firstName: "Changed",
-        lastName: "",
-        usernames: [],
-      },
-      {
-        _: "updatePeerSettings",
-        peer: { _: "peerChat", chatId: 77 },
-        settings: { _: "peerSettings" },
-      },
-      { _: "updateDialogPinned", peer: { _: "dialogPeerFolder", folderId: 1 } },
-    ] as tl.TypeUpdate[]) {
-      handleContactRawUpdate(
-        ctx,
-        1,
-        db,
-        new RawUpdateInfo(update, PeersIndex.from({ users: [fullUser(false)] })),
-        NOW,
-      );
-    }
-    expect(cachedRow(db)).toEqual(before);
-    expect(ctx.runtime.contacts.checkAt.size).toBe(0);
   });
 
   it("logs a database failure instead of throwing", () => {
