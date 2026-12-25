@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The error code of a failed `tg sql` query changed.** These returned `GENERAL_ERROR`; a script
+  that matches it needs the new code. The exit code stays 1.
+  - An unknown column is the new `SQL_COLUMN_NOT_FOUND`, with a `suggestion` to list the table's
+    columns with `tg sql print-schema`.
+  - An incomplete query, an unclosed quote and an unknown function are `SQL_SYNTAX_ERROR`.
+- The standalone binaries (Homebrew, GitHub Releases) start faster: they now carry precompiled
+  bytecode, so a cached command such as `tg chats list` uses about a third of the CPU time it
+  did. Each binary is about 10 MB larger. The npm package is unchanged.
+
+### Fixed
+
+- `tg sql` reports a syntax error in the query as you wrote it. A query cut short, such as
+  `SELECT * FROM`, said `near "LIMIT": syntax error` about the limit `tg` adds; now it says
+  `incomplete input`.
+
 ## [0.19.0] - 2026-12-23
 
 ### Added

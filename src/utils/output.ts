@@ -149,6 +149,7 @@ export function getExitCode(code: ErrorCode) {
     SQL_WRITE_NOT_ALLOWED: 1,
     SQL_SYNTAX_ERROR: 1,
     SQL_TABLE_NOT_FOUND: 1,
+    SQL_COLUMN_NOT_FOUND: 1,
     SQL_OPERATION_BLOCKED: 1,
     NO_MEDIA: 1,
     MESSAGE_NOT_FOUND: 1,
