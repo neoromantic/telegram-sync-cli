@@ -3,5 +3,5 @@
   "include": ["files", "dependencies", "devDependencies", "unlisted", "unresolved", "binaries"],
   "ignoreBinaries": ["jq"],
   "entry": ["index.ts", "src/daemon/session-exit-child.test-utils.ts"],
-  "ignoreDependencies": ["@interfere/landmines"]
+  "ignoreDependencies": ["@interfere/landmines", "jsqr"]
 }
