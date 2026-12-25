@@ -401,6 +401,7 @@ describe("mainLoop", () => {
     const events: string[] = [];
     let now = 1_760_000_000_000;
     const ticks: number[] = [];
+    const maxTicks = 50;
     let tick = 1;
     const waitForStop = (_request: unknown, params?: CallParams) =>
       new Promise((_resolve, reject) => {
@@ -441,6 +442,7 @@ describe("mainLoop", () => {
           now += 1000;
           setSystemTime(now);
           tick += 1;
+          if (tick >= maxTicks) requestShutdown(ctx);
         }),
       );
       await waitForJobsInFlight(ctx);
