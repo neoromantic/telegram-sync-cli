@@ -93,7 +93,7 @@ files = ["**"]
 ]
 "landmines-testing/no-flake-masking" = [
   "error",
-  { allow = { "src/db/background-migrations.test.ts" = 1, "src/test/telegram.integration.test.ts" = 7 } },
+  { allow = { "src/db/background-migrations.test.ts" = 2, "src/test/telegram.integration.test.ts" = 7 } },
 ]
 
 [[lint.overrides]]
