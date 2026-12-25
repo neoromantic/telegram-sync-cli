@@ -70,7 +70,6 @@
     "src/db/search-reindex.test.ts": 161,
     "src/db/peer-id-migration.test.ts": 157,
     "src/db/messages-search.test.ts": 157,
-    "src/test/help.e2e.test.ts": 156,
     "src/commands/user.test.ts": 153,
     "src/commands/messages/read-state.test.ts": 150,
     "src/daemon/update-handlers.test.ts": 149,

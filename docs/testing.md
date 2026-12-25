@@ -267,7 +267,6 @@ is for tests only.
 
 ### E2E Files
 
-- `help.e2e.test.ts` — an invalid command exits non-zero
 - `format.e2e.test.ts` — `-f pretty`, `--format quiet` and `--quiet`
 - `accounts.e2e.test.ts` — `list`, `switch`, `remove`, `info`
 - `config.e2e.test.ts` — `tg config path`, `get` and `set`; `tg config` repairs an invalid
