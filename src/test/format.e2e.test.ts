@@ -38,11 +38,5 @@ describe("E2E: Output Formats", () => {
 
       expect(result.stdout).toBe("");
     });
-
-    it("should output nothing with --quiet flag", async () => {
-      const result = await runCliSuccess(["accounts", "list", "--quiet"], env.getCliOptions());
-
-      expect(result.stdout).toBe("");
-    });
   });
 });

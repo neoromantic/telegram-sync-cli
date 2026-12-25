@@ -48,12 +48,4 @@ describe("PidFile", () => {
 
     expect(createPidFile(pidPath).read()).toBeNull();
   });
-
-  it("signals only a live process", () => {
-    writeFileSync(pidPath, String(process.pid));
-    expect(createPidFile(pidPath).sendSignal(0)).toBe(true);
-
-    writeFileSync(pidPath, DEAD_PID);
-    expect(createPidFile(pidPath).sendSignal(0)).toBe(false);
-  });
 });

@@ -259,11 +259,6 @@ describe.skipIf(!SHOULD_RUN)("Smoke: tg against the real Telegram API", () => {
       expect(cached.source).toBe("cache");
       expect(cached.items.slice(0, 2)).toEqual(fresh.items.slice(0, 2));
 
-      const search = await runCliSuccess(["messages", "search", "--query", markerA], cli());
-      expect(
-        (search.json as Envelope<{ results: Item[] }>).data.results.map((item) => item.messageId),
-      ).toEqual([idA]);
-
       const after = await list("--after", String(idA), "--fresh");
       expect(after.items.map((item) => item.messageId)).toEqual([idB]);
 

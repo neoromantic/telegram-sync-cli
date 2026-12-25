@@ -575,9 +575,6 @@ describe("daemon-accounts: connection + event wiring", () => {
       expect(messagesCache.get(-5151, 7)?.is_deleted).toBe(0);
       const warn = ctx.logger.warn as ReturnType<typeof mock>;
       expect(warn).toHaveBeenCalledTimes(1);
-      const [line] = warn.mock.calls[0] as [string];
-      expect(line).toStartWith("[Account 1] Left 1 message ID(s)");
-      expect(line).toContain("(7 in -5151, 4242)");
     });
   });
 

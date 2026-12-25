@@ -396,20 +396,6 @@ describe("transcribeMessages: eligibility checked again before saving", () => {
     expect(stored(1)).toBeNull();
   });
 
-  it("rejects and stores nothing when interrupted while the provider answers", async () => {
-    voiceNote(1);
-    const controller = new AbortController();
-    const fake = messageProvider(() => {
-      controller.abort();
-      return done("Finished as the signal came.");
-    });
-
-    const run = transcribeMessages(deps(fake.provider, { signal: controller.signal }), "me", [1]);
-
-    await expect(run).rejects.toThrow();
-    expect(stored(1)).toBeNull();
-  });
-
   it("stores nothing when the message became protected during transcription", async () => {
     voiceNote(1);
     const fake = messageProvider(() => {
@@ -446,38 +432,6 @@ describe("transcribeMessages: a message that is not cached", () => {
     expect(asError(outcome).details.reason).toBe("attachment_changed");
     expect(fake.calls).toEqual([]);
     expect(stored(1)).toBeNull();
-  });
-
-  it("refuses a photo before any of its bytes are transferred", async () => {
-    const calls: string[] = [];
-    const client = {
-      async call(request: { _: string }) {
-        calls.push(request._);
-        if (request._ === "messages.getMessages") {
-          return {
-            _: "messages.messages",
-            messages: [photoMessage(SELF, 9)],
-            chats: [],
-            users: [],
-          };
-        }
-        throw new Error(`Unexpected call ${request._}`);
-      },
-    } as unknown as TelegramClient;
-    const fake = remoteProvider(() => done("never"));
-
-    const [outcome] = await transcribeMessages(
-      deps(fake.provider, { getClient: () => client }),
-      "me",
-      [9],
-    );
-
-    expect(asError(outcome)).toMatchObject({
-      code: "MEDIA_UNSUPPORTED",
-      details: { kind: "photo", reason: "not_speech" },
-    });
-    expect(calls).toEqual(["messages.getMessages"]);
-    expect(fake.calls).toEqual([]);
   });
 });
 

@@ -39,7 +39,6 @@ export function holdOpen(path: string) {
     },
   );
   return {
-    pid: holder.pid,
     async ready() {
       const decoder = new TextDecoder();
       let text = "";

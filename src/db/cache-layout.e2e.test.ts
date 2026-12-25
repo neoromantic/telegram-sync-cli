@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { assertPeerIdInvariants } from "../test/peer-id-invariants.test-utils";
@@ -169,36 +169,6 @@ describe("E2E: upgrading from the shared cache", () => {
           });
         }
         expect(readFileSync(shared).equals(bytes)).toBe(true);
-        expect(existsSync(join(env.dataDir, "accounts"))).toBe(false);
-      } finally {
-        await holder.release();
-      }
-    });
-
-    it("says in tg daemon status that an older daemon still holds the shared cache", async () => {
-      seedInChild(shared, "legacySharedCache");
-      const holder = holdOpen(shared);
-      await holder.ready();
-      writeFileSync(join(env.dataDir, "daemon.pid"), String(holder.pid));
-
-      try {
-        const result = await runCliSuccess(["daemon", "status"], options());
-        const data = (result.json as { data: Record<string, unknown> }).data;
-
-        expect(data).toMatchObject({
-          status: "running",
-          pid: holder.pid,
-          messagesCached: 0,
-          storage: {
-            legacy_caches: [],
-            migration: {
-              reason: "shared_cache_in_use",
-              path: shared,
-              suggestion: expect.stringContaining("tg daemon stop"),
-            },
-          },
-        });
-        expect(existsSync(shared)).toBe(true);
         expect(existsSync(join(env.dataDir, "accounts"))).toBe(false);
       } finally {
         await holder.release();

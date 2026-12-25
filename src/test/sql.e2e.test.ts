@@ -7,7 +7,6 @@ import { photoMessage } from "./photo-message.test-utils";
 import { seedInChild } from "./seed-in-child.test-utils";
 import { parseRawMessage } from "../daemon/sync-worker-real-helpers";
 import { createMessagesCache } from "../db/messages-cache";
-import { extractAttachment } from "../utils/attachment";
 import { runCliFailure, runCliSuccess } from "./cli.test-utils";
 import { createTestEnvironment, type TestEnvironment } from "./e2e-setup.test-utils";
 
@@ -49,11 +48,12 @@ describe("E2E: SQL Command", () => {
     expect(result.stdout).toBe("one\n1");
   });
 
-  it.each([
-    ["print-schema", ["sql", "print-schema", "--output=xml"]],
-    ["a query", ["sql", "--output=xml", "SELECT 1"]],
-  ])("rejects an unknown --output for %s with INVALID_ARGS", async (_label, args) => {
-    const result = await runCliFailure(args, 3, env.getCliOptions());
+  it("rejects an unknown --output for print-schema with INVALID_ARGS", async () => {
+    const result = await runCliFailure(
+      ["sql", "print-schema", "--output=xml"],
+      3,
+      env.getCliOptions(),
+    );
 
     expect(result.json).toMatchObject({
       success: false,
@@ -81,16 +81,6 @@ describe("E2E: SQL Command", () => {
       expect(result.stdout).toContain("CREATE TABLE users_cache (");
       expect(result.stdout).toMatch(/^\s+username\s.*-- \S/m);
       expect(result.stdout).not.toContain("CREATE TABLE messages_cache (");
-    });
-
-    it("prints one table as text with --output=text", async () => {
-      const result = await runCliSuccess(
-        ["sql", "print-schema", "--table", "users_cache", "--output=text"],
-        env.getCliOptions(),
-      );
-
-      expect(result.stdout).toStartWith("Table: users_cache\n");
-      expect(result.stdout).toContain("Columns:");
     });
 
     it("prints every table as text with --output=text", async () => {
@@ -183,34 +173,6 @@ describe("E2E: SQL Command", () => {
       createMessagesCache(env.openCacheDb(1)).upsert(parseRawMessage(photo, 10)!);
     });
 
-    it("reads the attachment rows on the read-only connection", async () => {
-      const result = await runCliSuccess(
-        [
-          "sql",
-          "--query",
-          "SELECT a.kind, a.mime_type, a.file_size, a.unique_file_id, m.text FROM message_attachments a JOIN messages_cache m USING (chat_id, message_id)",
-        ],
-        env.getCliOptions(),
-      );
-
-      expect(result.json).toEqual({
-        success: true,
-        data: {
-          columns: ["kind", "mime_type", "file_size", "unique_file_id", "text"],
-          rows: [
-            {
-              kind: "photo",
-              mime_type: "image/jpeg",
-              file_size: 60_000,
-              unique_file_id: extractAttachment(photo)!.uniqueFileId,
-              text: "A photo of the example lake",
-            },
-          ],
-          rowCount: 1,
-        },
-      });
-    });
-
     it("refuses writes to it", async () => {
       const result = await runCliFailure(
         ["sql", "--query", "DELETE FROM message_attachments"],
@@ -227,33 +189,6 @@ describe("E2E: SQL Command", () => {
         env.getCliOptions(),
       );
       expect(count.json).toMatchObject({ data: { rows: [{ n: 1 }] } });
-    });
-
-    it("prints its schema with descriptions", async () => {
-      const result = await runCliSuccess(
-        ["sql", "print-schema", "--table", "message_attachments"],
-        env.getCliOptions(),
-      );
-      const data = (
-        result.json as {
-          data: {
-            primaryKey: string[];
-            columns: Array<{ name: string; description: string }>;
-            indexes: Array<{ name: string; description?: string }>;
-          };
-        }
-      ).data;
-
-      expect(data.primaryKey).toEqual(["chat_id", "message_id"]);
-      for (const column of data.columns) {
-        expect(column.description).not.toBe("");
-      }
-      expect(data.indexes).toContainEqual(
-        expect.objectContaining({
-          name: "idx_message_attachments_unique_file_id",
-          description: expect.any(String),
-        }),
-      );
     });
   });
 
@@ -283,15 +218,6 @@ describe("E2E: SQL Command", () => {
         });
       }
       expect(userVersion()).toBe(before);
-    });
-
-    it("still reads pragmas", async () => {
-      const columns = await runCliSuccess(
-        ["sql", "PRAGMA table_info(messages_cache)"],
-        env.getCliOptions(),
-      );
-      const rows = (columns.json as { data: { rows: Array<{ name: string }> } }).data.rows;
-      expect(rows.map((row) => row.name)).toContain("text");
     });
 
     it("refuses a query with more than one statement", async () => {

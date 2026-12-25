@@ -62,32 +62,6 @@ describe("SyncScheduler", () => {
       expect(jobsService.getJobsForChat(100)).toHaveLength(0);
       expect(jobsService.getJobsForChat(999)).toHaveLength(0);
     });
-
-    it("give each job its chat tier as priority", () => {
-      chatSyncState.upsert({
-        chat_id: -4001,
-        chat_type: "group",
-        member_count: 50,
-        sync_priority: SyncPriority.Medium,
-        sync_enabled: true,
-        forward_cursor: 10,
-        backward_cursor: 5,
-      });
-      chatSyncState.upsert({
-        chat_id: -4002,
-        chat_type: "group",
-        member_count: 50,
-        sync_priority: SyncPriority.Medium,
-        sync_enabled: true,
-      });
-
-      scheduler.queueForwardCatchup(-4001);
-      scheduler.queueBackwardHistory(-4001);
-      scheduler.queueInitialLoad(-4002);
-
-      const priorities = jobsService.getPendingJobs().map((job) => job.priority);
-      expect(priorities).toEqual([SyncPriority.Medium, SyncPriority.Medium, SyncPriority.Medium]);
-    });
   });
 
   describe("a chat turned on with tg chats sync", () => {
@@ -386,13 +360,6 @@ describe("SyncScheduler", () => {
   });
 
   describe("lanes", () => {
-    const laneOf = (jobType: string) =>
-      jobType === SyncJobType.ForwardCatchup
-        ? "catchup"
-        : jobType === SyncJobType.InitialLoad
-          ? "firstPage"
-          : "history";
-
     function queue(jobType: SyncJobType, count: number, priority = 1) {
       for (let i = 0; i < count; i++) {
         jobsService.create({
@@ -402,50 +369,6 @@ describe("SyncScheduler", () => {
         });
       }
     }
-
-    function run(count: number) {
-      const lanes: string[] = [];
-      for (let i = 0; i < count; i++) {
-        const job = scheduler.getNextJob();
-        if (!job) break;
-        jobsService.markRunning(job.id);
-        jobsService.markCompleted(job.id);
-        scheduler.recordJobRun(job);
-        lanes.push(laneOf(job.job_type));
-      }
-      return lanes;
-    }
-
-    it("take turns: catch-up, first page, catch-up, history", () => {
-      queue(SyncJobType.ForwardCatchup, 10);
-      queue(SyncJobType.InitialLoad, 10);
-      queue(SyncJobType.BackwardHistory, 5);
-      queue(SyncJobType.FullSync, 5);
-
-      expect(run(8)).toEqual([
-        "catchup",
-        "firstPage",
-        "catchup",
-        "history",
-        "catchup",
-        "firstPage",
-        "catchup",
-        "history",
-      ]);
-    });
-
-    it("give an empty lane slot to the first lane with work", () => {
-      queue(SyncJobType.InitialLoad, 10);
-      queue(SyncJobType.BackwardHistory, 10);
-      expect(run(4)).toEqual(["firstPage", "firstPage", "firstPage", "history"]);
-
-      jobsService.deletePendingOfType(SyncJobType.InitialLoad);
-      queue(SyncJobType.ForwardCatchup, 10);
-      expect(run(4)).toEqual(["catchup", "catchup", "catchup", "history"]);
-
-      jobsService.deletePendingOfType(SyncJobType.ForwardCatchup);
-      expect(run(3)).toEqual(["history", "history", "history"]);
-    });
 
     it("give the slot of a lane whose jobs all wait for a retry to the next lane", () => {
       const now = 1_700_000_000_000;

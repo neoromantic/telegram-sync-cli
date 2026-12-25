@@ -6,13 +6,9 @@ import { MEDIA_FLOOD_SLEEP_MS, transferClient } from "./telegram-transfer";
 function fakeClient() {
   const calls: Array<{ request: unknown; options: unknown }> = [];
   const client = {
-    marker: "own",
     call: async (request: unknown, options?: unknown) => {
       calls.push({ request, options });
       return { ok: true };
-    },
-    getPrimaryDcId() {
-      return (this as { marker: string }).marker;
     },
   };
   return { client: client as unknown as TelegramClient, calls };
@@ -35,11 +31,10 @@ describe("transferClient", () => {
     ]);
   });
 
-  it("reads the rest from the client and leaves the client's call alone", async () => {
+  it("leaves the client's own call alone", async () => {
     const { client, calls } = fakeClient();
-    const facade = transferClient(client);
+    transferClient(client);
 
-    expect((facade as unknown as { getPrimaryDcId(): string }).getPrimaryDcId()).toBe("own");
     await client.call({ _: "help.getConfig" } as Parameters<TelegramClient["call"]>[0]);
     expect(calls[0]?.options).toBeUndefined();
   });

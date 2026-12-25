@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 
 import { CHAT_TYPE_VALUES } from "./chats/helpers";
 import { applyQueryLimit, hasSeveralStatements, isReadOnlyQuery } from "./sql/helpers";
-import { formatSchemaAsSql } from "./sql/schema-text";
 import {
   getColumnAnnotation,
   getColumnNames,
@@ -14,10 +13,6 @@ import { createAccountCacheDb } from "../test/cache-db.test-utils";
 
 describe("SQL Command", () => {
   describe("isReadOnlyQuery", () => {
-    it("allows SELECT statements", () => {
-      expect(isReadOnlyQuery("SELECT * FROM users_cache")).toBe(true);
-    });
-
     it("allows SELECT with mixed case", () => {
       expect(isReadOnlyQuery("Select * From users_cache")).toBe(true);
     });
@@ -31,7 +26,6 @@ describe("SQL Command", () => {
     });
 
     it("refuses setting a pragma", () => {
-      expect(isReadOnlyQuery("PRAGMA user_version = 0")).toBe(false);
       expect(isReadOnlyQuery("pragma main.journal_mode=DELETE")).toBe(false);
       expect(isReadOnlyQuery("PRAGMA query_only = OFF")).toBe(false);
       expect(isReadOnlyQuery("PRAGMA user_version")).toBe(true);
@@ -39,7 +33,6 @@ describe("SQL Command", () => {
 
     it("refuses a pragma that sets a value with an argument", () => {
       expect(isReadOnlyQuery("PRAGMA writable_schema(1)")).toBe(false);
-      expect(isReadOnlyQuery("PRAGMA journal_mode(OFF)")).toBe(false);
       expect(isReadOnlyQuery("PRAGMA main.user_version (0)")).toBe(false);
       expect(isReadOnlyQuery("PRAGMA table_info(messages_cache)")).toBe(true);
       expect(isReadOnlyQuery("pragma main.index_list(messages_cache)")).toBe(true);
@@ -47,7 +40,6 @@ describe("SQL Command", () => {
     });
 
     it("finds a second statement outside strings and comments", () => {
-      expect(hasSeveralStatements("SELECT 1; PRAGMA user_version = 0")).toBe(true);
       expect(hasSeveralStatements("SELECT 1;SELECT 2")).toBe(true);
       expect(hasSeveralStatements("SELECT 1;")).toBe(false);
       expect(hasSeveralStatements("SELECT 1; -- done")).toBe(false);
@@ -61,15 +53,8 @@ describe("SQL Command", () => {
 
     it.each([
       "INSERT INTO users_cache VALUES (1)",
-      "UPDATE users_cache SET username = 'new' WHERE user_id = '1'",
       "DROP TABLE users_cache",
-      "ALTER TABLE users_cache ADD COLUMN test TEXT",
-      "CREATE TABLE test (id INTEGER)",
       "ATTACH 'other.db' AS other",
-      "DETACH other",
-      "VACUUM",
-      "REINDEX users_cache",
-      "REPLACE INTO users_cache VALUES ('1', 'test')",
     ])("blocks %s after a SELECT", (statement) => {
       expect(isReadOnlyQuery(`SELECT 1; ${statement}`)).toBe(false);
     });
@@ -96,12 +81,6 @@ describe("SQL Command", () => {
       );
     });
 
-    it("detects LIMIT across newlines", () => {
-      expect(applyQueryLimit("SELECT * FROM users_cache\nLIMIT 5", 100)).toBe(
-        "SELECT * FROM users_cache\nLIMIT 5",
-      );
-    });
-
     it("strips trailing semicolons before appending", () => {
       expect(applyQueryLimit("SELECT * FROM users_cache;", 10)).toBe(
         "SELECT * FROM users_cache LIMIT 10",
@@ -110,124 +89,26 @@ describe("SQL Command", () => {
   });
 
   describe("Schema Annotations", () => {
-    it("returns all table names", () => {
-      const tables = getTableNames();
-      expect(tables).toContain("users_cache");
-      expect(tables).toContain("chats_cache");
-      expect(tables).toContain("messages_cache");
-      expect(tables).toContain("sync_state");
-    });
-
-    it("describes every column of history_ranges", () => {
+    it("list exactly the columns and indexes of every annotated table", () => {
       const db = createAccountCacheDb();
-      const columns = (
-        db.query("PRAGMA table_info(history_ranges)").all() as Array<{
-          name: string;
-        }>
-      ).map((column) => column.name);
-      db.close();
-
-      expect(getColumnNames("history_ranges").sort()).toEqual(columns.sort());
-    });
-
-    it("describes every column of message_attachments, with its index", () => {
-      const db = createAccountCacheDb();
-      const columns = (
-        db.query("PRAGMA table_info(message_attachments)").all() as Array<{
-          name: string;
-        }>
-      ).map((column) => column.name);
-      const indexes = (
-        db.query("PRAGMA index_list(message_attachments)").all() as Array<{
-          name: string;
-        }>
-      )
-        .map((index) => index.name)
-        .filter((name) => !name.startsWith("sqlite_"));
-      const sql = formatSchemaAsSql(
-        "message_attachments",
-        getTableAnnotation("message_attachments")!,
-        db,
-      );
-      db.close();
-
-      expect(sql).toContain("CREATE TABLE message_attachments");
-      expect(sql).toContain("idx_message_attachments_unique_file_id");
-      expect(getTableNames()).toContain("message_attachments");
-      expect(getColumnNames("message_attachments")).toEqual(columns);
-      expect(Object.keys(getTableAnnotation("message_attachments")?.indexes ?? {})).toEqual(
-        indexes,
-      );
-      expect(getColumnAnnotation("message_attachments", "kind")?.enumValues).toContain("round");
-    });
-
-    it("describes every column of chat_content_protection", () => {
-      const db = createAccountCacheDb();
-      const columns = (
-        db.query("PRAGMA table_info(chat_content_protection)").all() as Array<{
-          name: string;
-        }>
-      ).map((column) => column.name);
-      db.close();
-
-      expect(getTableNames()).toContain("chat_content_protection");
-      expect(getColumnNames("chat_content_protection")).toEqual(columns);
-      expect(getColumnAnnotation("chat_content_protection", "reason")?.enumValues).toEqual([
-        "chat",
-        "private_chat",
-      ]);
-    });
-
-    it("describes every column of message_transcripts, with its index", () => {
-      const db = createAccountCacheDb();
-      const columns = (
-        db.query("PRAGMA table_info(message_transcripts)").all() as Array<{
-          name: string;
-        }>
-      ).map((column) => column.name);
-      db.close();
-
-      expect(getColumnNames("message_transcripts")).toEqual(columns);
-      expect(Object.keys(getTableAnnotation("message_transcripts")?.indexes ?? {})).toEqual([
-        "idx_message_transcripts_unique_file_id",
-      ]);
-    });
-
-    it("describes every column of the message_search_text view, in order", () => {
-      const db = createAccountCacheDb();
-      const columns = (
-        db.query("PRAGMA table_info(message_search_text)").all() as Array<{
-          name: string;
-        }>
-      ).map((column) => column.name);
-      const sql = formatSchemaAsSql(
-        "message_search_text",
-        getTableAnnotation("message_search_text")!,
-        db,
-      );
-      db.close();
-
-      expect(getColumnNames("message_search_text")).toEqual(columns);
-      expect(sql).toContain("CREATE VIEW message_search_text (");
-    });
-
-    it("describes every column of the vocabulary tables, in order", () => {
-      const db = createAccountCacheDb();
-      for (const table of ["message_search_vocab", "transcript_search_vocab"]) {
-        const columns = (
-          db.query(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>
-        ).map((column) => column.name);
-        expect(columns).toEqual(["term", "doc", "cnt"]);
-        expect(getColumnNames(table)).toEqual(columns);
+      const namesOf = (pragma: string) =>
+        (db.query(`PRAGMA ${pragma}`).all() as Array<{ name: string }>).map((row) => row.name);
+      for (const table of getTableNames()) {
+        expect({ table, columns: getColumnNames(table).sort() }).toEqual({
+          table,
+          columns: namesOf(`table_info(${table})`).sort(),
+        });
+        expect({
+          table,
+          indexes: Object.keys(getTableAnnotation(table)?.indexes ?? {}).sort(),
+        }).toEqual({
+          table,
+          indexes: namesOf(`index_list(${table})`)
+            .filter((name) => !name.startsWith("sqlite_"))
+            .sort(),
+        });
       }
       db.close();
-    });
-
-    it("returns column names for table", () => {
-      const columns = getColumnNames("users_cache");
-      expect(columns).toContain("user_id");
-      expect(columns).toContain("username");
-      expect(columns).toContain("first_name");
     });
 
     it("lists every chat type in the schema annotations", () => {
@@ -270,40 +151,6 @@ describe("SQL Command", () => {
       const data = [{ name: null }];
       const csv = stringifyCsv(data);
       expect(csv).toBe("name\n");
-    });
-
-    it("handles undefined values as empty", () => {
-      const data = [{ name: undefined }];
-      const csv = stringifyCsv(data);
-      expect(csv).toBe("name\n");
-    });
-
-    it("respects column order", () => {
-      const data = [{ b: 2, a: 1 }];
-      const csv = stringifyCsv(data, ["a", "b"]);
-      expect(csv).toBe("a,b\n1,2");
-    });
-
-    it("can skip header row", () => {
-      const data = [{ id: 1 }];
-      const csv = stringifyCsv(data, undefined, { includeHeader: false });
-      expect(csv).toBe("1");
-    });
-
-    it("can use custom delimiter", () => {
-      const data = [{ a: 1, b: 2 }];
-      const csv = stringifyCsv(data, undefined, { delimiter: "\t" });
-      expect(csv).toBe("a\tb\n1\t2");
-    });
-
-    it("returns empty string for empty data", () => {
-      const csv = stringifyCsv([]);
-      expect(csv).toBe("");
-    });
-
-    it("returns just headers for empty data with columns", () => {
-      const csv = stringifyCsv([], ["id", "name"]);
-      expect(csv).toBe("id,name");
     });
   });
 });

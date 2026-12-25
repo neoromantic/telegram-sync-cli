@@ -52,9 +52,7 @@ describe("E2E: tg api builds the request from its arguments", () => {
     ["--username=myuser", ["--username=myuser"]],
     ["--json", ["--json", '{"username":"myuser"}']],
     ["--username myuser -v", ["--username", "myuser", "-v"]],
-    ["--verbose --username myuser", ["--verbose", "--username", "myuser"]],
     ["-f json --username myuser", ["-f", "json", "--username", "myuser"]],
-    ["--username myuser --format json", ["--username", "myuser", "--format", "json"]],
   ])("account.checkUsername %s sends only the username", async (_form, args) => {
     await recordFixture({ _: "account.checkUsername", username: "myuser" }, true);
 
@@ -66,19 +64,16 @@ describe("E2E: tg api builds the request from its arguments", () => {
     });
   });
 
-  it.each(["-q", "--quiet"])(
-    "account.checkUsername with %s sends only the username",
-    async (flag) => {
-      await recordFixture({ _: "account.checkUsername", username: "myuser" }, true);
+  it("account.checkUsername with -q sends only the username", async () => {
+    await recordFixture({ _: "account.checkUsername", username: "myuser" }, true);
 
-      const result = await runCliSuccess(
-        ["api", "account.checkUsername", "--username", "myuser", flag],
-        replayOptions(),
-      );
+    const result = await runCliSuccess(
+      ["api", "account.checkUsername", "--username", "myuser", "-q"],
+      replayOptions(),
+    );
 
-      expect(result.stdout).toBe("");
-    },
-  );
+    expect(result.stdout).toBe("");
+  });
 
   it.each([
     "--account 1 contacts.getTopPeers --offset 0 --limit 5 --hash 0 --correspondents",

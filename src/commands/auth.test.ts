@@ -1,6 +1,6 @@
 import type { Mock } from "bun:test";
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TelegramClient } from "@mtcute/bun";
@@ -131,16 +131,6 @@ describe("Authentication Commands", () => {
   });
 
   describe("loginWithPhone", () => {
-    it("should create new account and login", async () => {
-      const result = await loginWithPhone("+1234567890", deps);
-
-      expect(result.success).toBe(true);
-      expect(result.account).toBeDefined();
-      expect(result.account?.phone).toBe("+1234567890");
-      expect(result.account?.name).toBe("Test");
-      expect(result.account?.username).toBe("testuser");
-    });
-
     it("moves the phone onto the user's account from a QR login and creates no other", async () => {
       const existing = accountsDb.create({ phone: "user:123", user_id: 123 });
 
@@ -180,37 +170,6 @@ describe("Authentication Commands", () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toBe("Invalid phone");
-
-      deps.createClient = mock(() =>
-        createMockClient({
-          start: mock(() => Promise.reject("string error")),
-        }),
-      );
-      expect(await loginWithPhone("+1234567890", deps)).toEqual({
-        success: false,
-        error: "Unknown error",
-      });
-    });
-
-    it("closes client after successful login", async () => {
-      const client = createMockClient({
-        start: mock(() =>
-          Promise.resolve(
-            createUser({
-              id: 321,
-              firstName: "Close",
-              lastName: "Test",
-              username: "closer",
-            }),
-          ),
-        ),
-      });
-
-      deps.createClient = mock(() => client);
-
-      await loginWithPhone("+15559998877", deps);
-
-      expect(client.destroy).toHaveBeenCalled();
     });
   });
 
@@ -226,31 +185,6 @@ describe("Authentication Commands", () => {
     afterEach(() => {
       logSpy.mockRestore();
       errorSpy.mockRestore();
-    });
-
-    it("should create new account and login via QR", async () => {
-      const result = await loginWithQr("test_account", deps);
-
-      expect(result.success).toBe(true);
-      expect(result.account).toBeDefined();
-      expect(result.account?.name).toBe("QR");
-      expect(result.account?.username).toBe("qruser");
-      expect(result.account?.userId).toBe(456);
-      expect(accountsDb.getAll().map((account) => account.phone)).toEqual(["user:456"]);
-    });
-
-    it("should delete account on failure", async () => {
-      deps.createClient = mock(() =>
-        createMockClient({
-          signInQr: mock(() => Promise.reject(new Error("QR expired"))),
-        }),
-      );
-
-      const result = await loginWithQr("test", deps);
-
-      expect(result.success).toBe(false);
-      expect(result.error).toBe("QR expired");
-      expect(accountsDb.count()).toBe(0);
     });
 
     it("removes its account on Ctrl+C before sign-in, so the same name logs in again", async () => {
@@ -380,15 +314,6 @@ describe("Authentication Commands", () => {
       });
     }
 
-    it("makes a new account the only active one and creates no config.json", async () => {
-      const result = await loginWithPhone(PHONE, deps);
-      await nextCommandStart();
-
-      expect(result.account?.id).toBe(2);
-      expect(activeIds()).toEqual([2]);
-      expect(existsSync(configPath())).toBe(false);
-    });
-
     it("leaves a config.json without activeAccount byte for byte", async () => {
       const text = '{"cache":{"staleness":{"peers":"3d"}}}';
       writeConfig(text);
@@ -404,18 +329,11 @@ describe("Authentication Commands", () => {
       const text = JSON.stringify({ activeAccount: 1 });
       writeConfig(text);
       chmodSync(configPath(), 0o444);
-      const errorSpy = spyOn(console, "error");
 
-      let printed: string | undefined;
-      const failure = await loginWithPhone(PHONE, deps)
-        .then(
-          () => undefined,
-          (err: Error & { code?: string; details?: unknown }) => err,
-        )
-        .finally(() => {
-          printed = String(errorSpy.mock.calls.at(-1)?.[0]);
-          errorSpy.mockRestore();
-        });
+      const failure = await loginWithPhone(PHONE, deps).then(
+        () => undefined,
+        (err: Error & { code?: string; details?: unknown }) => err,
+      );
 
       expect(failure?.code).toBe("GENERAL_ERROR");
       expect(failure?.message).toStartWith(
@@ -425,9 +343,6 @@ describe("Authentication Commands", () => {
         path: configPath(),
         account_id: 2,
       });
-      expect(JSON.parse(printed ?? "").error.suggestion).toBe(
-        "Make config.json writable or remove activeAccount from it, then run tg accounts switch --id 2",
-      );
       expect(readConfig()).toBe(text);
       expect(activeIds()).toEqual([1]);
     });

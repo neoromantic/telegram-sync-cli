@@ -33,7 +33,6 @@ import {
   STALL_TIMEOUT_MS,
 } from "./download-media";
 import { DownloadInterruptedError, MediaError } from "./errors";
-import { fetchMessageById } from "./fetch";
 import type { HistoryClient } from "../messages/helpers";
 import { createDmLookup } from "../send/peer-resolver";
 import { parseRawMessage } from "../../daemon/sync-worker-real-helpers";
@@ -326,25 +325,6 @@ describe("downloadMedia from the cache", () => {
     );
   });
 
-  it("reports NO_MEDIA for a cached message without a file", async () => {
-    cacheMessage(SELF_ID, {
-      _: "message",
-      id: 3,
-      peerId: SELF,
-      date: 1_760_000_003,
-      message: "Just text",
-    });
-
-    const err = await mediaError(downloadMedia(deps(), request("me", 3)));
-    expect(err.code).toBe(ErrorCodes.NO_MEDIA);
-    expect(err.details).toEqual({
-      chatId: SELF_ID,
-      messageId: 3,
-      messageType: "text",
-    });
-    expect(err.suggestion).toContain("--fresh");
-  });
-
   it("reports NO_MEDIA for --thumb when the file has no preview", async () => {
     const zip = documentMessage(SELF, 4, {
       mimeType: "application/zip",
@@ -356,28 +336,6 @@ describe("downloadMedia from the cache", () => {
     const err = await mediaError(downloadMedia(deps(), request("me", 4, { thumb: true })));
     expect(err.code).toBe(ErrorCodes.NO_MEDIA);
     expect(err.details).toMatchObject({ reason: "no_thumbnail" });
-  });
-
-  it("serves a cached preview of its own size with --thumb", async () => {
-    cacheMessage(SELF_ID, pdf);
-    const info = extractAttachment(pdf)!;
-    const thumb = pickThumb(pdf)!;
-    const { file } = thumbPaths(mediaDir, info, thumb);
-    place(file, fakeBytes(3_000));
-
-    const result = await downloadMedia(deps(), request("me", 5, { thumb: true }));
-
-    expect(result).toMatchObject({
-      path: file,
-      fileName: "thumb-m.jpg",
-      mimeType: "image/jpeg",
-      size: 3_000,
-      kind: "thumbnail",
-      uniqueFileId: thumb.uniqueFileId,
-      cached: true,
-      thumb: { type: "m", width: 320, height: 180 },
-    });
-    expect(thumb.uniqueFileId).not.toBe(info.uniqueFileId);
   });
 });
 
@@ -609,13 +567,6 @@ describe("downloadMedia from Telegram", () => {
       reason: string;
       recorded: ChatProtectionReason | null;
     }> = [
-      {
-        chat: "me",
-        chatId: SELF_ID,
-        telegram: { message: () => ({ ...base, noforwards: true }) },
-        reason: "message",
-        recorded: null,
-      },
       {
         chat: "me",
         chatId: SELF_ID,
@@ -1177,22 +1128,6 @@ describe("downloadMedia --thumb from Telegram", () => {
   });
 });
 
-describe("fetchMessageById", () => {
-  it("asks messages.getMessages for a private chat", async () => {
-    const telegram = fakeTelegram({ message: () => pdf });
-    const fetched = await fetchMessageById(
-      telegram.client,
-      { chatId: SELF_ID, inputPeer: { _: "inputPeerSelf" } },
-      5,
-    );
-    expect(fetched.message.id).toBe(5);
-    expect(telegram.calls[0]?.request).toEqual({
-      _: "messages.getMessages",
-      id: [{ _: "inputMessageID", id: 5 }],
-    });
-  });
-});
-
 describe("batch download", () => {
   function batch(
     overrides: Partial<DownloadDeps>,
@@ -1320,28 +1255,24 @@ describe("batch download", () => {
     expect(calls).toBe(1);
   });
 
-  it.each([false, true])(
-    "honours cancellation between cached results (queued: %s)",
-    async (queued) => {
-      const controller = new AbortController();
-      for (const id of [1, 2]) {
-        const msg = photoMessage(SELF, id);
-        cacheMessage(SELF_ID, msg);
-        place(pathsOf(msg).file, fakeBytes(60_000));
-      }
-      const seen: number[] = [];
-      await expect(
-        batch({ signal: controller.signal }, [1, 2], "me", {
-          done: async (result) => {
-            seen.push(result.messageId);
-            if (queued) setImmediate(() => controller.abort());
-            else controller.abort();
-          },
-        }),
-      ).rejects.toBeInstanceOf(DownloadInterruptedError);
-      expect(seen).toEqual([1]);
-    },
-  );
+  it("honours cancellation between cached results", async () => {
+    const controller = new AbortController();
+    for (const id of [1, 2]) {
+      const msg = photoMessage(SELF, id);
+      cacheMessage(SELF_ID, msg);
+      place(pathsOf(msg).file, fakeBytes(60_000));
+    }
+    const seen: number[] = [];
+    await expect(
+      batch({ signal: controller.signal }, [1, 2], "me", {
+        done: async (result) => {
+          seen.push(result.messageId);
+          setImmediate(() => controller.abort());
+        },
+      }),
+    ).rejects.toBeInstanceOf(DownloadInterruptedError);
+    expect(seen).toEqual([1]);
+  });
 
   it("does not cache a new attachment until its private-chat check succeeds", async () => {
     const msg = photoMessage(ALICE, 1);

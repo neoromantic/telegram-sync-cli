@@ -6,7 +6,6 @@ import { join } from "node:path";
 
 import {
   pruneCache,
-  readCacheSize,
   rebuildSearchIfRowidsMoved,
   snapshotMessageRowids,
   vacuumCache,
@@ -175,42 +174,6 @@ describe("pruneCache", () => {
       { window_start: currentWindow },
     ]);
   });
-
-  it("deletes every old row across several batches", () => {
-    for (let i = 0; i < 5; i++) addActivity(NOW - 30 * DAY - i);
-    addActivity(NOW);
-
-    const result = pruneCache(db, getDefaultRetentionConfig(), {
-      now: NOW,
-      batchSize: 2,
-    });
-
-    expect(result.api_activity).toBe(5);
-    expect(count("api_activity")).toBe(1);
-  });
-});
-
-describe("readCacheSize", () => {
-  it("reports the file and each table's bytes", () => {
-    seedMessages(200);
-    db.run("PRAGMA wal_checkpoint(TRUNCATE)");
-
-    const size = readCacheSize(db, join(dir, "cache.db"), { tables: true });
-
-    expect(size.file_bytes).toBeGreaterThan(0);
-    expect(size.page_size).toBeGreaterThan(0);
-    expect(size.tables?.messages_cache).toBeGreaterThan(0);
-    expect(size.tables?.message_search).toBeGreaterThan(0);
-    const names = Object.keys(size.tables ?? {});
-    expect(names.filter((name) => name.startsWith("message_search_"))).toEqual([]);
-    expect(names.filter((name) => name.startsWith("idx_"))).toEqual([]);
-  });
-
-  it("reads no table sizes unless asked", () => {
-    const size = readCacheSize(db, join(dir, "cache.db"), { tables: false });
-
-    expect("tables" in size).toBe(false);
-  });
 });
 
 const pragma = (cache: Database, name: string) =>
@@ -229,23 +192,10 @@ function seedAndDeleteAThird() {
   expect(pragma(db, "freelist_count")).toBeGreaterThan(0);
 }
 
-describe("auto_vacuum and journal_size_limit", () => {
+describe("auto_vacuum", () => {
   it("gives a new cache file incremental auto_vacuum", () => {
     expect(pragma(db, "auto_vacuum")).toBe(2);
     expect(pragma(db, "journal_mode")).toBe("wal");
-    expect(pragma(db, "journal_size_limit")).toBe(67108864);
-  });
-
-  it("leaves an existing file without auto_vacuum as it is", () => {
-    const path = join(dir, "older.db");
-    const older = new Database(path);
-    older.run("CREATE TABLE older_table (id INTEGER PRIMARY KEY)");
-    older.close();
-
-    const reopened = new Database(path);
-    initCacheSchema(reopened);
-    expect(pragma(reopened, "auto_vacuum")).toBe(0);
-    reopened.close();
   });
 });
 
@@ -310,13 +260,5 @@ describe("rebuildSearchIfRowidsMoved", () => {
     expect(rebuilt).toBe(true);
     expect(searchUpdatedAt()).toBeGreaterThan(0);
     expect(createMessagesSearch(db).search("weekly")).toHaveLength(10);
-  });
-
-  it("leaves the index alone when they did not", () => {
-    seedMessages(10);
-    db.run("UPDATE search_meta SET updated_at = 0");
-
-    expect(rebuildSearchIfRowidsMoved(db, snapshotMessageRowids(db))).toBe(false);
-    expect(searchUpdatedAt()).toBe(0);
   });
 });

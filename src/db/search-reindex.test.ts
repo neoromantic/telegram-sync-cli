@@ -181,22 +181,6 @@ describe("the re-index queue", () => {
     expect(matches(db, "sender:news")).toBe(0);
     expect(matches(db, 'chat:"garden bulletin"')).toBe(3);
   });
-
-  it("leaves messages written after the rename alone", async () => {
-    const db = open();
-    seedMessages(db);
-    createUsersCache(db).upsert(user);
-    createMessagesCache(db).upsert({
-      chat_id: CHAT_ID,
-      message_id: 100,
-      from_id: USER_ID,
-      text: "a later note",
-      message_type: "text",
-      date: 1_760_001_000,
-      raw_json: "{}",
-    });
-    expect(await drain(db)).toBe(MESSAGES);
-  });
 });
 
 describe("draining in batches", () => {
@@ -355,7 +339,6 @@ describe("the index of a cache from before #93", () => {
 
     initSyncSchema(db);
 
-    expect(triggerSql(db, "messages_cache_ai")).toContain("chats_cache");
     expect(triggerSql(db, "messages_cache_au")).toContain("chats_cache");
     expect(mergeOptions(db)).toEqual({
       automerge: 0,

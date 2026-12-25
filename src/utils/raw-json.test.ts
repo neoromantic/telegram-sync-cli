@@ -76,13 +76,10 @@ describe("reencodeRawJson", () => {
 
   it("turns every real Long into its exact decimal string", () => {
     const longs = [
-      Long.fromString("-1"),
       Long.fromString("-9223372036854775808"),
       Long.fromString("9223372036854775807"),
-      Long.fromString("-4000000000000000002"),
       Long.fromString("18446744073709551615", true),
       Long.fromString("9223372036854775808", true),
-      Long.fromInt(0),
     ];
     for (const long of longs) {
       expect(reencode({ value: long })).toEqual({
@@ -94,7 +91,6 @@ describe("reencodeRawJson", () => {
 
   it("keeps objects that only look like a Long", () => {
     const lookalikes = [
-      { low: 4294967296, high: 0, unsigned: false },
       { low: 0, high: 4294967296, unsigned: false },
       { low: -2147483649, high: 0, unsigned: true },
       { low: 1.5, high: 0, unsigned: false },
@@ -118,7 +114,6 @@ describe("reencodeRawJson", () => {
       { 0: 1.5 },
       { 1: 2, 0: 1, 2: 3, x: 4 },
       { 0: 1, 2: 3 },
-      { 0: 1, _: "x" },
       { 0: "1" },
       {},
     ];

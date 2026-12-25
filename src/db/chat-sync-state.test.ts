@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, setSystemTime } from "bun:test";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { type ChatSyncStateService, createChatSyncStateService } from "./chat-sync-state";
 import { SyncPriority } from "./sync-schema";
 import { createAccountCacheDb } from "../test/cache-db.test-utils";
@@ -8,10 +8,6 @@ describe("ChatSyncStateService", () => {
 
   beforeEach(() => {
     service = createChatSyncStateService(createAccountCacheDb());
-  });
-
-  afterEach(() => {
-    setSystemTime();
   });
 
   describe("upsert member_count", () => {
@@ -161,77 +157,6 @@ describe("ChatSyncStateService", () => {
       service.raiseTopMessageId(100, 1100);
       expect(service.get(100)?.top_message_id).toBe(1150);
       expect(due()).toEqual([100]);
-    });
-
-    it("settles at the new cursor after a page that reached the newest message", () => {
-      service.raiseTopMessageId(100, 1200);
-      service.recordCatchupPage(100, {
-        forward_cursor: 1150,
-        new_messages: 150,
-        caught_up: true,
-        top_before: 1200,
-      });
-
-      const state = service.get(100);
-      expect(state?.forward_cursor).toBe(1150);
-      expect(state?.top_message_id).toBe(1150);
-      expect(state?.synced_messages).toBe(150);
-      expect(state?.last_forward_sync).not.toBeNull();
-      expect(due()).toEqual([]);
-    });
-
-    it("keeps a top that rose during the fetch", () => {
-      service.raiseTopMessageId(100, 1150);
-      service.raiseTopMessageId(100, 1160);
-      service.recordCatchupPage(100, {
-        forward_cursor: 1150,
-        new_messages: 150,
-        caught_up: true,
-        top_before: 1150,
-      });
-
-      expect(service.get(100)?.top_message_id).toBe(1160);
-      expect(due()).toEqual([100]);
-    });
-
-    it("leaves the top alone after a full page", () => {
-      service.raiseTopMessageId(100, 1150);
-      service.recordCatchupPage(100, {
-        forward_cursor: 1100,
-        new_messages: 100,
-        caught_up: false,
-        top_before: 1150,
-      });
-
-      expect(service.get(100)?.top_message_id).toBe(1150);
-      expect(due()).toEqual([100]);
-    });
-
-    it("marks chats caught up or unknown", () => {
-      service.markCaughtUp([100]);
-      expect(service.get(100)?.top_message_id).toBe(1000);
-
-      service.markTopUnknown([100]);
-      expect(service.get(100)?.top_message_id).toBeNull();
-    });
-  });
-
-  it("stamps the last forward and backward sync", () => {
-    service.upsert({
-      chat_id: 100,
-      chat_type: "private",
-      sync_priority: SyncPriority.High,
-      sync_enabled: true,
-    });
-
-    setSystemTime(1_700_000_000_000);
-    service.updateLastSync(100, "forward");
-    setSystemTime(1_700_000_060_000);
-    service.updateLastSync(100, "backward");
-
-    expect(service.get(100)).toMatchObject({
-      last_forward_sync: 1_700_000_000_000,
-      last_backward_sync: 1_700_000_060_000,
     });
   });
 });

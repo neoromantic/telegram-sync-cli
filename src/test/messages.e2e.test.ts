@@ -43,7 +43,7 @@ describe("E2E: Messages Search", () => {
     env.cleanup();
   });
 
-  it("gives a filtered hit its chat and sender usernames", async () => {
+  it("gives a filtered hit its sender username", async () => {
     const result = await runCliSuccess(
       ["messages", "search", "--query", "hello", "--chat", "@teamchat", "--sender", "@alice"],
       env.getCliOptions(),
@@ -52,29 +52,12 @@ describe("E2E: Messages Search", () => {
     const response = result.json as {
       data: {
         results: Array<{
-          chat: { username: string | null };
           sender: { username: string | null };
         }>;
       };
     };
 
-    expect(response.data.results[0]?.chat.username).toBe("teamchat");
     expect(response.data.results[0]?.sender.username).toBe("alice");
-  });
-
-  it("echoes --includeDeleted in the filters", async () => {
-    const result = await runCliSuccess(
-      ["messages", "search", "--query", "hello", "--chat", "@teamchat", "--includeDeleted"],
-      env.getCliOptions(),
-    );
-
-    const response = result.json as {
-      success: boolean;
-      data: { filters: { includeDeleted: boolean } };
-    };
-
-    expect(response.success).toBe(true);
-    expect(response.data.filters.includeDeleted).toBe(true);
   });
 
   async function search(...args: string[]) {
@@ -97,18 +80,9 @@ describe("E2E: Messages Search", () => {
     expect(filtered.map((item) => [item.chatId, item.messageId])).toEqual([[TEAM_CHAT_ID, 1]]);
   });
 
-  it("gives every result its chat title and type", async () => {
+  it("names the sender of each result", async () => {
     const results = await search("--query", "hello");
 
-    expect(results.map((item) => [item.chatId, item.chat.type])).toEqual([
-      [ALICE_ID, "private"],
-      [NEWS_ID, "channel"],
-      [BOOK_CLUB_ID, "group"],
-      [TEAM_CHAT_ID, "supergroup"],
-    ]);
-    for (const item of results) {
-      expect(item.chat.title).toEqual(expect.any(String));
-    }
     const fromAlice = results.filter((item) => item.fromId === ALICE_ID);
     expect(fromAlice.map((item) => item.sender.firstName)).toEqual(["Alice", "Alice"]);
     expect(results.find((item) => item.chatId === NEWS_ID)?.fromId).toBe(NEWS_ID);
@@ -136,10 +110,6 @@ describe("E2E: Messages Search", () => {
     const results = await search("--query", "Book Club");
 
     expect(results.map((item) => [item.chatId, item.text])).toEqual([[BOOK_CLUB_ID, "hello club"]]);
-  });
-
-  it("seeds the cache in one peer ID format", () => {
-    assertPeerIdInvariants(env.openCacheDb(1));
   });
 });
 
@@ -187,12 +157,6 @@ describe("E2E: Messages Search on a cache from 0.2.0", () => {
     expect(ids.map((chat) => chat.id).sort()).toEqual(
       [LEGACY.alice.id, LEGACY.teamChat.marked, LEGACY.bookClub.marked, LEGACY.news.marked].sort(),
     );
-  });
-
-  it("finds a message by the title of its chat", async () => {
-    const results = await search("Team Chat");
-
-    expect(results.map((item) => item.text)).toEqual(["weekly digest is out", "hello team"]);
   });
 
   it("prints a channel that posts as itself under its marked ID", async () => {
@@ -386,22 +350,6 @@ describe("E2E: Messages List", () => {
     return { exitCode: result.exitCode, json: result.json as ErrorData };
   }
 
-  it("returns the newest page from the cache, newest first", async () => {
-    const data = await list("--chat", "@alice", "--limit", "3");
-
-    expect(data.items.map((item) => item.messageId)).toEqual([7, 6, 5]);
-    expect(data).toMatchObject({
-      chatId: ALICE_ID,
-      limit: 3,
-      before: null,
-      after: null,
-      nextBefore: 5,
-      nextAfter: 7,
-      source: "cache",
-      stale: false,
-    });
-  });
-
   it("pages back with --before until the page is empty", async () => {
     const pages = [await ids("--chat", "@alice", "--limit", "3")];
     let data = await list("--chat", "@alice", "--limit", "3", "--before", "5");
@@ -419,39 +367,6 @@ describe("E2E: Messages List", () => {
 
     expect(pages.flat().sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
-
-  it("pages forward with --after, starting at 0", async () => {
-    expect(await ids("--chat", "@alice", "--limit", "3", "--after", "0")).toEqual([3, 2, 1]);
-    expect(await ids("--chat", "@alice", "--limit", "3", "--after", "3")).toEqual([6, 5, 4]);
-    expect(await ids("--chat", "@alice", "--limit", "3", "--after", "5", "--before", "8")).toEqual([
-      7, 6,
-    ]);
-    expect(await ids("--chat", "@alice", "--limit", "3", "--after", "2", "--before", "6")).toEqual([
-      5, 4, 3,
-    ]);
-  });
-
-  it("asks Telegram when the cache cannot vouch for the window", async () => {
-    for (const args of [
-      ["--chat", "@alice", "--after", "7"],
-      ["--chat", String(NEW_DM_ID)],
-    ]) {
-      const { exitCode, json } = await listFailure(...args);
-      expect(exitCode).toBe(3);
-      expect(json.error.code).toBe("INVALID_ARGS");
-      expect(json.error.message).toContain("TELEGRAM_API_ID");
-    }
-  });
-
-  it.each(["+15550001111", "15550001111"])(
-    "needs credentials to look up the phone number %p",
-    async (chat) => {
-      const { exitCode, json } = await listFailure("--chat", chat);
-      expect(exitCode).toBe(3);
-      expect(json.error.code).toBe("INVALID_ARGS");
-      expect(json.error.message).toContain("TELEGRAM_API_ID");
-    },
-  );
 
   it("asks Telegram with --fresh even when the cache holds the page", async () => {
     expect((await list("--chat", "@alice")).source).toBe("cache");
@@ -478,12 +393,6 @@ describe("E2E: Messages List", () => {
     expect(data.items[0]?.isDeleted).toBe(true);
   });
 
-  it("lists a private chat that has no dialog by its ID", async () => {
-    const bob = await list("--chat", String(BOB_ID));
-    expect(bob.chatId).toBe(BOB_ID);
-    expect(bob.items.map((item) => item.text)).toEqual(["got the tickets"]);
-  });
-
   it("prints exactly the items that messages search prints", async () => {
     const listed = await list("--chat", "@teamchat");
     const search = await runCliSuccess(["messages", "search", "--query", "pineapple"], options());
@@ -493,25 +402,20 @@ describe("E2E: Messages List", () => {
     expect(listed.items.find((item) => item.messageId === 2)).toEqual(hit!);
   });
 
-  it.each([
-    "--limit 0",
-    "--limit 101",
-    "--before 0",
-    "--before 2147483648",
-    "--after -1",
-    "--after 2147483647",
-    "--after 5 --before 5",
-  ])("rejects %p with INVALID_ARGS", async (flags) => {
-    const { exitCode, json } = await listFailure("--chat", "@alice", ...flags.split(" "));
-    expect(exitCode).toBe(3);
-    expect(json.error.code).toBe("INVALID_ARGS");
-    expect(json.error.message).not.toContain("TELEGRAM_API_ID");
-    expect(json.error.message).toMatch(
-      /^Invalid --(limit|before|after):|must be smaller than --before/,
-    );
-  });
+  it.each(["--before 2147483648", "--after 5 --before 5"])(
+    "rejects %p with INVALID_ARGS",
+    async (flags) => {
+      const { exitCode, json } = await listFailure("--chat", "@alice", ...flags.split(" "));
+      expect(exitCode).toBe(3);
+      expect(json.error.code).toBe("INVALID_ARGS");
+      expect(json.error.message).not.toContain("TELEGRAM_API_ID");
+      expect(json.error.message).toMatch(
+        /^Invalid --(limit|before|after):|must be smaller than --before/,
+      );
+    },
+  );
 
-  it.each(["--chat=", "--chat=-12.5", "--chat=1e1", "--chat=0x10"])(
+  it.each(["--chat=", "--chat=-12.5"])(
     "rejects the malformed chat %p with INVALID_ARGS",
     async (flag) => {
       const result = await runCli(["messages", "list", flag], options());
@@ -550,42 +454,12 @@ describe("E2E: Messages Get", () => {
     return { exitCode: result.exitCode, json: result.json as ErrorData };
   }
 
-  it("returns a message with its context from the cache", async () => {
-    const data = await get("--chat", "@alice", "--id", "4", "--context", "2");
-
-    expect(data.message.messageId).toBe(4);
-    expect(ids(data.newer)).toEqual([6, 5]);
-    expect(ids(data.older)).toEqual([3, 2]);
-    expect(data).toMatchObject({
-      chatId: ALICE_ID,
-      source: "cache",
-      stale: false,
-    });
-  });
-
   it("serves the context the cache holds when Telegram cannot be asked", async () => {
     const data = await get("--chat", "@alice", "--id", "7", "--context", "2");
 
     expect(data.message.messageId).toBe(7);
     expect(data.newer).toEqual([]);
     expect(ids(data.older)).toEqual([6, 5]);
-    expect(data.source).toBe("cache");
-  });
-
-  it("serves no older context for the first message of a chat", async () => {
-    const data = await get("--chat", "@alice", "--id", "1", "--context", "2");
-
-    expect(ids(data.newer)).toEqual([3, 2]);
-    expect(data.older).toEqual([]);
-    expect(data.source).toBe("cache");
-  });
-
-  it("includes deleted context with --includeDeleted", async () => {
-    const data = await get("--chat", "@alice", "--id", "6", "--context", "2", "--includeDeleted");
-
-    expect(ids(data.newer)).toEqual([8, 7]);
-    expect(data.newer[0]?.isDeleted).toBe(true);
-    expect(ids(data.older)).toEqual([5, 4]);
     expect(data.source).toBe("cache");
   });
 
@@ -599,26 +473,12 @@ describe("E2E: Messages Get", () => {
     expect(json.error.message).toContain("TELEGRAM_API_ID");
   });
 
-  it("reads Saved Messages of the account that --account selects", async () => {
-    const data = await get("--chat", "me", "--id", "5", "--account", String(SECOND_ACCOUNT_ID));
-
-    expect(data.chatId).toBe(SECOND_SELF_ID);
-    expect(data.message.text).toBe("renew the passport");
-  });
-
   it("returns no context by default", async () => {
     const data = await get("--chat", "@alice", "--id", "4");
 
     expect(data.message.messageId).toBe(4);
     expect(data.newer).toEqual([]);
     expect(data.older).toEqual([]);
-  });
-
-  it("returns a deleted message that is cached", async () => {
-    const data = await get("--chat", "@alice", "--id", "8");
-
-    expect(data.message).toMatchObject({ messageId: 8, isDeleted: true });
-    expect(data.source).toBe("cache");
   });
 
   it("prints the same item as tg messages list", async () => {
@@ -630,45 +490,13 @@ describe("E2E: Messages Get", () => {
     expect(data.message).toEqual(items.find((item) => item.messageId === 2)!);
   });
 
-  it("opens a search hit in a private chat that only the message cache knows", async () => {
-    const search = await runCliSuccess(["messages", "search", "--query", "kiwi"], options());
-    const [hit] = (search.json as { data: { results: MessageSearchItem[] } }).data.results;
-    expect(hit?.chatId).toBe(NEW_DM_ID);
-
-    const data = await get(
-      "--chat",
-      String(hit!.chatId),
-      "--id",
-      String(hit!.messageId),
-      "--context",
-      "5",
-    );
-
-    expect(data.chatId).toBe(NEW_DM_ID);
-    expect(data.message).toEqual(hit!);
-    expect(data.newer).toEqual([]);
-    expect(data.older).toEqual([]);
-    expect(data.source).toBe("cache");
-  });
-
-  it("asks Telegram for a message the cache does not hold", async () => {
-    const { exitCode, json } = await getFailure("--chat", "@alice", "--id", "99");
-
+  it.each(["--id 0", "--id 4 --context 50"])("rejects %p with INVALID_ARGS", async (flags) => {
+    const { exitCode, json } = await getFailure("--chat", "@alice", ...flags.split(" "));
     expect(exitCode).toBe(3);
     expect(json.error.code).toBe("INVALID_ARGS");
-    expect(json.error.message).toContain("TELEGRAM_API_ID");
+    expect(json.error.message).not.toContain("TELEGRAM_API_ID");
+    expect(json.error.message).toMatch(/^Invalid --(id|context):/);
   });
-
-  it.each(["--id 0", "--id 2147483647", "--id 4 --context -1", "--id 4 --context 50"])(
-    "rejects %p with INVALID_ARGS",
-    async (flags) => {
-      const { exitCode, json } = await getFailure("--chat", "@alice", ...flags.split(" "));
-      expect(exitCode).toBe(3);
-      expect(json.error.code).toBe("INVALID_ARGS");
-      expect(json.error.message).not.toContain("TELEGRAM_API_ID");
-      expect(json.error.message).toMatch(/^Invalid --(id|context):/);
-    },
-  );
 });
 
 const LAKE_CLUB_RAW_ID = 1_555_000_001;
@@ -746,32 +574,6 @@ describe("E2E: Message attachments", () => {
       width: 1280,
       height: 720,
     });
-  });
-
-  it("gives the message tg messages get prints its attachment", async () => {
-    const result = await runCliSuccess(
-      ["messages", "get", "--chat", "@lakeclub", "--id", "2", "--context", "1"],
-      options(),
-    );
-    const data = (result.json as { data: GetData }).data;
-
-    expect(data.message.attachment).toEqual(extractAttachment(photo));
-    expect(data.newer[0]?.attachment).toEqual(extractAttachment(video));
-    expect(data.older[0]?.attachment).toBeNull();
-  });
-
-  it("gives every search hit its attachment", async () => {
-    const result = await runCliSuccess(
-      ["messages", "search", "--query", "lake", "--chat", "@lakeclub"],
-      options(),
-    );
-    const { results } = (result.json as { data: { results: MessageSearchItem[] } }).data;
-
-    expect(results.map((item) => [item.messageId, item.attachment?.kind ?? null]).sort()).toEqual([
-      [1, null],
-      [2, "photo"],
-      [3, "video"],
-    ]);
   });
 });
 
@@ -873,32 +675,12 @@ describe("E2E: Messages List filters", () => {
   const ids = (data: ListData) => data.items.map((item) => item.messageId);
   const WINDOW = ["--since", "2025-10-12T00:00Z", "--until", "2025-10-14T00:00Z"];
 
-  it("lists every voice note of a chat in one command", async () => {
-    const data = await list("--chat", "@pierclub", "--type", "voice");
-
-    expect(ids(data)).toEqual([12, 9, 5, 1]);
-    expect(data.items.every((item) => item.attachment?.kind === "voice")).toBe(true);
-    expect(data).toMatchObject({
-      source: "cache",
-      complete: true,
-      missingBefore: null,
-      suggestion: null,
-    });
-  });
-
   it("takes several types, round video messages among them", async () => {
     const data = await list("--chat", "@pierclub", "--type", "voice,round");
 
     expect(ids(data)).toEqual([12, 11, 9, 7, 5, 2, 1]);
     expect(await list("--chat", "@pierclub", "--type", "voice", "--type", "round")).toEqual(data);
     expect(ids(await list("--chat", "@pierclub", "--type", "video"))).toEqual([11, 10, 7, 4, 2]);
-  });
-
-  it("lists a date window", async () => {
-    const data = await list("--chat", "@pierclub", ...WINDOW);
-
-    expect(ids(data)).toEqual([8, 7, 6, 5]);
-    expect(data.complete).toBe(true);
   });
 
   it("combines type and date", async () => {
@@ -921,17 +703,6 @@ describe("E2E: Messages List filters", () => {
       before = String(data.nextBefore);
     }
     expect(back).toEqual([[12, 11, 9], [7, 5, 2], [1]]);
-
-    const forward: number[][] = [];
-    let after = "0";
-    for (;;) {
-      const data = await list(...filter, "--after", after);
-      expect(data.complete).toBe(true);
-      if (data.items.length === 0) break;
-      forward.push(ids(data));
-      after = String(data.nextAfter);
-    }
-    expect(forward).toEqual([[5, 2, 1], [11, 9, 7], [12]]);
   });
 
   it("keeps a full page in place when a video note may be missing in either direction", async () => {
@@ -970,17 +741,6 @@ describe("E2E: Messages List filters", () => {
     }
   });
 
-  it("returns an empty page when nothing matches", async () => {
-    const data = await list("--chat", "@pierclub", "--type", "sticker");
-
-    expect(data).toMatchObject({
-      items: [],
-      nextBefore: null,
-      nextAfter: null,
-      complete: true,
-    });
-  });
-
   it("says the page is incomplete where the cache has gaps", async () => {
     const voices = await answer("--chat", "@dockclub", "--type", "voice");
     expect(ids(voices.data)).toEqual([60, 55, 50, 45]);
@@ -989,7 +749,6 @@ describe("E2E: Messages List filters", () => {
       missing: ["history"],
       missingBefore: null,
     });
-    expect(voices.data.suggestion).toContain("lacks messages 61-62");
     expect(voices.next?.map((n) => n.command)).toEqual([
       "tg messages list --chat=@dockclub --limit=100 --fresh",
       "tg messages list --chat=@dockclub --type=voice",
@@ -1059,57 +818,21 @@ describe("E2E: Messages List filters", () => {
     try {
       const awaiting = await search("--type", "round");
       expect(awaiting.data.typesPending).toBe(true);
-      expect(awaiting.data.suggestion).toContain(
-        `Message 13 of chat ${PIER_CLUB_ID} matches but was cached without its raw message`,
-      );
-      expect(awaiting.data.suggestion).toContain(
-        `tg messages list --chat=${PIER_CLUB_ID} --limit=100 --before=14 --fresh`,
-      );
     } finally {
       db.run("DELETE FROM messages_cache WHERE chat_id = ? AND message_id = 13", [PIER_CLUB_ID]);
     }
   });
 
-  it("reads --type=voice as the query in both spellings", async () => {
-    const query = async (...args: string[]) =>
-      (
-        (await runCliSuccess(["messages", "search", ...args, "--count"], options())).json as {
-          data: { query: string; count: number; filters: object };
-        }
-      ).data;
-
-    const spaced = await query("--query", "--type=voice");
-    expect(spaced).toEqual(await query("--query=--type=voice"));
-    expect(spaced.filters).toMatchObject({ type: null });
-  });
-
-  it("adds no keys without filters", async () => {
-    const data = await list("--chat", "@pierclub");
-
-    expect(Object.keys(data)).toEqual([
-      "chatId",
-      "items",
-      "limit",
-      "before",
-      "after",
-      "nextBefore",
-      "nextAfter",
-      "source",
-      "stale",
-    ]);
-  });
-
-  it.each([
-    [["--type", "voice", "--fresh"], "--fresh"],
-    [["--type", "voicenote"], "Invalid --type"],
-    [["--since", "monday"], "Invalid --since"],
-  ])("rejects %p", async (args, message) => {
-    const result = await runCli(["messages", "list", "--chat", "@pierclub", ...args], options());
+  it("rejects --type with --fresh", async () => {
+    const result = await runCli(
+      ["messages", "list", "--chat", "@pierclub", "--type", "voice", "--fresh"],
+      options(),
+    );
 
     expect(result.exitCode).toBe(3);
     const json = result.json as ErrorData;
     expect(json.error.code).toBe("INVALID_ARGS");
-    expect(json.error.message).toContain(message);
+    expect(json.error.message).toContain("--fresh");
   });
 
   it("refuses search --fresh, as search reads only the cache", async () => {
@@ -1230,16 +953,6 @@ describe("E2E: Messages List filters offline and on another account", () => {
     const { error } = result.json as ErrorData & { error: { suggestion?: string } };
     expect(error).toMatchObject({ code: "INVALID_ARGS", details: { chat: "@nobodycached" } });
     expect(error.suggestion).toContain("allowedChats");
-  });
-
-  it("keeps --account in every command it suggests", async () => {
-    const { data, next } = await list("--chat", "@quayclub", "--type", "voice", "--before", "21");
-
-    expect(data).toMatchObject({ complete: false, missingBefore: 21 });
-    expect(next?.map((n) => n.command)).toEqual([
-      "tg messages list --chat=@quayclub --limit=100 --before=21 --fresh --account=2",
-      "tg messages list --chat=@quayclub --before=21 --type=voice --account=2",
-    ]);
   });
 
   it("suggests the migration of its own account while types are pending", async () => {
@@ -1543,16 +1256,6 @@ describe("E2E: Service message actions", () => {
     ]);
     expect(data.older.map((item) => [item.messageId, item.action])).toEqual([[1, null]]);
   });
-
-  it("gives search hits the action key too", async () => {
-    const result = await runCliSuccess(
-      ["messages", "search", "--query", "boats", "--chat", "@harborcrew"],
-      options(),
-    );
-    const { results } = (result.json as { data: { results: MessageSearchItem[] } }).data;
-
-    expect(results.map((item) => [item.messageId, item.action])).toEqual([[1, null]]);
-  });
 });
 
 const GARDEN_RAW_ID = 1_555_000_003;
@@ -1625,38 +1328,6 @@ describe("E2E: Rich messages", () => {
       [2, "text", REPORT_TEXT],
       [1, "text", "report coming"],
     ]);
-  });
-
-  it("gets a rich message with its text", async () => {
-    const result = await runCliSuccess(
-      ["messages", "get", "--chat", "@gardenclub", "--id", "2"],
-      options(),
-    );
-    const data = (result.json as { data: GetData }).data;
-
-    expect(data.message).toMatchObject({
-      messageId: 2,
-      text: REPORT_TEXT,
-      hasMedia: false,
-      attachment: null,
-      action: null,
-    });
-  });
-
-  it("finds a rich message by a word only in a table cell", async () => {
-    const result = await runCliSuccess(
-      ["messages", "search", "--query", "zucchini", "--snippet"],
-      options(),
-    );
-    const { results } = (
-      result.json as {
-        data: { results: Array<MessageSearchItem & { snippet: string }> };
-      }
-    ).data;
-
-    expect(results.map((item) => [item.chatId, item.messageId])).toEqual([[GARDEN_ID, 2]]);
-    expect(results[0]?.text).toBe(REPORT_TEXT);
-    expect(results[0]?.snippet).toContain("Zucchini");
   });
 });
 

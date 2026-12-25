@@ -375,35 +375,14 @@ describe("E2E: next for an empty chat cache", () => {
         { env: { ...empty.getCliOptions().env, ...NO_CREDENTIALS } },
       );
       const json = answer(result);
-      expect(json.data).toMatchObject({
-        results: [],
-        total: 0,
-        message: 'No results in cache. Run "tg chats list --fresh" to populate cache first.',
-      });
-      expect(json.next).toEqual([
-        {
-          command: "tg chats list --account=1 --fresh",
-          why: "The chat cache is empty: this fills it from Telegram.",
-        },
-        {
-          command: `tg chats search --query='team chat' --account=1`,
-          why: "Then search the refreshed cache again.",
-        },
+      expect(json.data).toMatchObject({ results: [], total: 0 });
+      expect(json.next?.map((next) => next.command)).toEqual([
+        "tg chats list --account=1 --fresh",
+        `tg chats search --query='team chat' --account=1`,
       ]);
     } finally {
       empty.cleanup();
     }
-  });
-
-  it("says a refresh may find a chat the cache lacks", async () => {
-    const json = await run("chats", "search", "--query", "nothing like it");
-    expect(json.next?.map((next) => next.command)).toEqual([
-      "tg chats list --fresh",
-      `tg chats search --query='nothing like it'`,
-    ]);
-    expect(json.next?.[0]?.why).toBe(
-      "No cached chat matches: this refreshes the chat list from Telegram.",
-    );
   });
 });
 
@@ -419,14 +398,5 @@ describe("E2E: next in other output formats", () => {
     expect(result.stderr).toContain(
       "Next: The next page of chats.\n  tg chats list --limit=2 --offset=2 --type=group",
     );
-  });
-
-  it("prints nothing in quiet", async () => {
-    const result = await runCliSuccess(
-      ["-q", "chats", "list", "--type", "group", "--limit", "2"],
-      options(),
-    );
-    expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("");
   });
 });

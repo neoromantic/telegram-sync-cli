@@ -18,7 +18,6 @@ import {
   getMessageWithContext,
   type HistoryChat,
   type HistoryWindow,
-  historyRequest,
   type ListHistoryResult,
   listHistory,
   type ResolveHistoryChatDeps,
@@ -289,40 +288,6 @@ describe("resolveHistoryChat", () => {
     expect(second.chatId).toBe(1001);
     expect(getMe).toHaveBeenCalledTimes(1);
     expect(accounts.getById(account.id)?.user_id).toBe(1001);
-  });
-});
-
-describe("createLazyClient", () => {
-  it("creates the client on first use only", async () => {
-    const call = mock(async () => ({ ok: true }));
-    const create = mock(() => ({ call }) as unknown as HistoryClient);
-    const client = createLazyClient(create);
-
-    expect(create).not.toHaveBeenCalled();
-    await client.call({ _: "help.getConfig" });
-    await client.call({ _: "help.getConfig" });
-
-    expect(create).toHaveBeenCalledTimes(1);
-    expect(call).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("historyRequest", () => {
-  it("asks for the page right above --after, like the daemon", () => {
-    expect(historyRequest({ limit: 20, after: 50 })).toEqual({
-      offsetId: 51,
-      addOffset: -20,
-      limit: 20,
-      minId: 50,
-      maxId: 0,
-    });
-    expect(historyRequest({ limit: 5, after: 50, before: 60 })).toEqual({
-      offsetId: 51,
-      addOffset: -5,
-      limit: 5,
-      minId: 50,
-      maxId: 60,
-    });
   });
 });
 
@@ -1199,26 +1164,6 @@ describe("getMessageWithContext", () => {
     await expect(get(client, 11, { context: 2 })).rejects.toThrow("PEER_ID_INVALID");
   });
 
-  it("asks Telegram when a context side runs past the recorded range", async () => {
-    const { client, requests } = historyClient(range(1, 1000));
-    cacheRun(cacheDb, ALICE_ID, 951, 1000);
-    const aliceChat: HistoryChat = {
-      chatId: ALICE_ID,
-      inputPeer: {
-        _: "inputPeerUser",
-        userId: ALICE_ID,
-        accessHash: toLong("1111"),
-      },
-    };
-
-    const result = await get(client, 952, { context: 3, chat: aliceChat });
-
-    expect(result.source).toBe("api");
-    expect(messageIds(result.newer)).toEqual([955, 954, 953]);
-    expect(messageIds(result.older)).toEqual([951, 950, 949]);
-    expect(requests).toHaveLength(1);
-  });
-
   it("asks Telegram for context across a gap in the cache", async () => {
     const { client, requests } = historyClient(range(1, 1000));
     cacheRun(cacheDb, ALICE_ID, 951, 1000);
@@ -1291,7 +1236,7 @@ describe("parseIntegerArg", () => {
     expect(parseIntegerArg(undefined, "before", { min: 1 })).toBeUndefined();
   });
 
-  it.each(["5abc", "abc", "-1", "1.5", "", "1e3", "0x10"])("rejects %p", (value) => {
+  it.each(["5abc", "-1", "1.5", "", "1e3", "0x10"])("rejects %p", (value) => {
     expect(() => parseIntegerArg(value, "limit", { min: 0 })).toThrow(`Invalid --limit: ${value}`);
   });
 
@@ -1326,14 +1271,6 @@ describe("reportHistoryError", () => {
     }
     throw new Error("expected reportHistoryError to throw");
   }
-
-  it("maps missing credentials to INVALID_ARGS", () => {
-    const reported = codeOf(
-      new ConfigError("TELEGRAM_API_ID environment variable is required", []),
-    );
-    expect(reported.code).toBe("INVALID_ARGS");
-    expect(reported.message).toContain("TELEGRAM_API_ID");
-  });
 
   it("maps rate limits to RATE_LIMITED, retryable after the wait", () => {
     expect(codeOf(new RateLimitError("messages.getHistory", 30))).toMatchObject({

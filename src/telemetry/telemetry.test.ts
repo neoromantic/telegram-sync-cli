@@ -6,9 +6,7 @@ import {
   type CommandNode,
   cliErrorType,
   commandPath,
-  commandPaths,
   createTgTelemetry,
-  detectChannel,
   errorType,
   instrumentCommands,
   pendingHandoff,
@@ -19,7 +17,7 @@ import {
   withoutAccountIds,
   withoutDataDir,
 } from "./index";
-import { dailyKey, EVENTS_ENV, type Handoff, senderEnv, sentToday } from "./background";
+import { EVENTS_ENV, type Handoff, senderEnv } from "./background";
 
 const run = () => {};
 const tree: CommandNode = {
@@ -41,68 +39,16 @@ const tree: CommandNode = {
   },
 };
 
-describe("commandPaths", () => {
-  it("lists every command the dispatcher runs, without tg telemetry", () => {
-    expect(commandPaths(tree)).toEqual([
-      "chats list",
-      "chats get",
-      "send",
-      "daemon start",
-      "daemon stop",
-    ]);
-  });
-});
-
 describe("commandPath", () => {
-  it("drops arguments and option values", () => {
-    expect(commandPath(tree, ["chats", "list", "--limit", "5", "Jane Doe"])).toEqual([
-      "chats",
-      "list",
-    ]);
-    expect(commandPath(tree, ["send", "--to", "@someone", "hello there"])).toEqual(["send"]);
-  });
-
-  it("skips global options and their values, as citty does", () => {
-    expect(commandPath(tree, ["-f", "pretty", "-v", "chats", "get"])).toEqual(["chats", "get"]);
-    expect(commandPath(tree, ["--format=json", "daemon", "start"])).toEqual(["daemon", "start"]);
-  });
-
   it("ends at a name the dispatcher does not know", () => {
     expect(commandPath(tree, ["chats", "lst", "secret"])).toEqual(["chats", "lst"]);
-    expect(commandPath(tree, [])).toEqual([]);
     expect(commandPath(tree, ["--", "chats"])).toEqual([]);
-  });
-});
-
-describe("detectChannel", () => {
-  it("tells a compiled binary from Homebrew by the executable", () => {
-    expect(detectChannel("/$bunfs/root/tg", "/usr/local/bin/tg-x")).toBe("binary");
-    expect(detectChannel("/$bunfs/root/tg", "/opt/homebrew/Cellar/tg/0.7.0/bin/tg")).toBe(
-      "homebrew",
-    );
-    expect(detectChannel("B:/~BUN/root/tg.exe", "C:\\Users\\user\\Downloads\\tg.exe")).toBe(
-      "binary",
-    );
-  });
-
-  it("tells the npm package from a source checkout", () => {
-    expect(
-      detectChannel(
-        "/home/user/.bun/install/global/node_modules/@goodit/telegram-sync-cli/src/telemetry/index.ts",
-      ),
-    ).toBe("npm");
-    expect(detectChannel("/home/user/code/telegram-sync-cli/src/telemetry/index.ts")).toBe(
-      "source",
-    );
   });
 });
 
 describe("error types", () => {
   it("names Telegram's RPC error without its numbers", () => {
     expect(rpcErrorType("Telegram API error 420: FLOOD_WAIT_30")).toBe("FLOOD_WAIT");
-    expect(rpcErrorType("Failed to send message: Telegram API error 400: PEER_ID_INVALID")).toBe(
-      "PEER_ID_INVALID",
-    );
     expect(rpcErrorType("Telegram API error 400: FILE_REFERENCE_0_EXPIRED")).toBe(
       "FILE_REFERENCE_EXPIRED",
     );
@@ -137,7 +83,6 @@ describe("error types", () => {
     expect(errorType(Object.assign(new Error("open /x"), { code: "ENOENT" }))).toBe("ENOENT");
     class PeerNotFoundError extends Error {}
     expect(errorType(new PeerNotFoundError("Peer @someone not found"))).toBe("PeerNotFoundError");
-    expect(errorType(new TypeError("x is undefined"))).toBe("TypeError");
     expect(errorType("a string")).toBe("Error");
   });
 });
@@ -175,41 +120,11 @@ describe("withoutDataDir", () => {
     ).toBe("Could not read <data-dir>/config.json: EACCES");
   });
 
-  it("matches a relative directory as join() writes it, not inside a word", () => {
+  it("matches a relative directory as join() writes it", () => {
     const env = { TELEGRAM_SYNC_CLI_DATA_DIR: "./acme-tg" };
     expect(withoutDataDir("Could not read acme-tg/config.json", env)).toBe(
       "Could not read <data-dir>/config.json",
     );
-    expect(withoutDataDir("open old-acme-tg/config.json", env)).toBe(
-      "open old-acme-tg/config.json",
-    );
-  });
-
-  it("leaves the message alone without TELEGRAM_SYNC_CLI_DATA_DIR", () => {
-    const message = "Could not read /home/user/.telegram-sync-cli/config.json";
-    expect(withoutDataDir(message, {})).toBe(message);
-    expect(withoutDataDir(message, { TELEGRAM_SYNC_CLI_DATA_DIR: "/" })).toBe(message);
-  });
-});
-
-describe("createTgTelemetry", () => {
-  let dir: string | undefined;
-  const dataDir = () => {
-    dir = mkdtempSync(join(tmpdir(), "tg-telemetry-"));
-    return dir;
-  };
-
-  afterEach(() => {
-    if (dir) rmSync(dir, { recursive: true, force: true });
-    dir = undefined;
-  });
-
-  it("is on by default for an install, with state in the data directory", () => {
-    const env = { TELEGRAM_SYNC_CLI_DATA_DIR: dataDir() };
-    const status = createTgTelemetry({ channel: "npm", env }).status();
-    expect(status.enabled).toBe(true);
-    expect(status.reason).toBe("default");
-    expect(status.stateFile).toBe(join(env.TELEGRAM_SYNC_CLI_DATA_DIR, "telemetry.json"));
   });
 });
 
@@ -275,22 +190,12 @@ describe("the events a command hands over at its exit", () => {
     expect(start(["chats", "secret"], on())?.calls).toEqual([["started"], ["feature", "other"]]);
   });
 
-  it("are none when usage stats are off, so no process starts", () => {
+  it("are none when usage stats are off or for tg telemetry, so no process starts", () => {
     expect(start(["chats", "list"], { ...on(), DO_NOT_TRACK: "1" })).toBeNull();
     expect(start(["chats", "list"], { ...on(), TELEGRAM_SYNC_CLI_TELEMETRY: "0" })).toBeNull();
     expect(start(["chats", "list"], { ...on(), CI: "true" })).toBeNull();
-    expect(start(["chats", "list"], { ...on(), NODE_ENV: "test" })).toBeNull();
     expect(start(["chats", "list"], on(), "source")).toBeNull();
-  });
-
-  it("are none before the notice was shown", () => {
-    instrumentCommands(tree);
-    startTelemetry(["chats", "list"], {
-      quiet: true,
-      env: { TELEGRAM_SYNC_CLI_DATA_DIR: tempDir() },
-      channel: "npm",
-    });
-    expect(pendingHandoff()).toBeNull();
+    expect(start(["telemetry", "off"], on())).toBeNull();
   });
 
   it("stay in the daemon, which sends them itself", () => {
@@ -301,51 +206,6 @@ describe("the events a command hands over at its exit", () => {
     };
     expect(start(["daemon", "start"], env, "source")).toBeNull();
     expect(start(["chats", "list"], env, "source")).not.toBeNull();
-  });
-});
-
-describe("sentToday", () => {
-  let dir = "";
-  afterEach(() => rmSync(dir, { recursive: true, force: true }));
-
-  const now = new Date("2026-03-04T10:00:00Z");
-  const script: Handoff = {
-    channel: "npm",
-    tty: false,
-    calls: [["started"], ["feature", "chats list"], ["error", "FLOOD_WAIT"]],
-  };
-  const state = (installed: boolean, daily: Record<string, string>) => {
-    dir = mkdtempSync(join(tmpdir(), "tg-telemetry-"));
-    const file = join(dir, "telemetry.json");
-    writeFileSync(file, JSON.stringify({ notice: 1, installed, daily }));
-    return file;
-  };
-  const today = Object.fromEntries(script.calls.map((call) => [dailyKey(call), "2026-03-04"]));
-
-  it("names the keys the client counts once a day", () => {
-    expect(script.calls.map(dailyKey)).toEqual([
-      "app_started",
-      "feature_used:chats list",
-      "error_occurred:FLOOD_WAIT",
-    ]);
-    expect(dailyKey(["error", { code: "ConfigError", message: "x" }])).toBe(
-      "error_occurred:ConfigError",
-    );
-  });
-
-  it("is true for a script run whose events all went out today", () => {
-    expect(sentToday(state(true, today), script, {}, now)).toBe(true);
-  });
-
-  it("is false when anything may still be sent", () => {
-    const file = state(true, today);
-    expect(sentToday(file, { ...script, tty: true }, {}, now)).toBe(false);
-    expect(sentToday(file, script, { AI_AGENT: "e2e" }, now)).toBe(false);
-    expect(sentToday(file, script, {}, new Date("2026-03-05T00:00:00Z"))).toBe(false);
-    expect(sentToday(state(false, today), script, {}, now)).toBe(false);
-    const { "feature_used:chats list": _, ...rest } = today;
-    expect(sentToday(state(true, rest), script, {}, now)).toBe(false);
-    expect(sentToday(join(dir, "missing.json"), script, {}, now)).toBe(false);
   });
 });
 

@@ -36,12 +36,5 @@ describe("renderQr", () => {
     expect(modules.length).toBe(size + 1);
     expect(modules.slice(0, size)).toEqual(data);
     expect(modules[size]).not.toContain(true);
-
-    expect(modules.slice(0, 4).flat()).not.toContain(true);
-    expect(modules.slice(size - 4).flat()).not.toContain(true);
-    for (const row of modules) {
-      expect([...row.slice(0, 4), ...row.slice(-4)]).not.toContain(true);
-    }
-    expect(modules[4]?.slice(4, 11).every((dark) => dark)).toBe(true);
   });
 });

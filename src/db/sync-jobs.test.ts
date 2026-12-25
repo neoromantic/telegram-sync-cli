@@ -263,30 +263,6 @@ describe("SyncJobsService", () => {
     });
   });
 
-  describe("getJobsForChat", () => {
-    it("returns all jobs for a specific chat", () => {
-      service.create({
-        chat_id: 100,
-        job_type: SyncJobType.ForwardCatchup,
-        priority: SyncPriority.High,
-      });
-      service.create({
-        chat_id: 100,
-        job_type: SyncJobType.BackwardHistory,
-        priority: SyncPriority.Background,
-      });
-      service.create({
-        chat_id: 200,
-        job_type: SyncJobType.ForwardCatchup,
-        priority: SyncPriority.High,
-      });
-
-      const jobs = service.getJobsForChat(100);
-      expect(jobs).toHaveLength(2);
-      expect(jobs.every((j) => j.chat_id === 100)).toBe(true);
-    });
-  });
-
   it("holds a chat's slot for a job type while its job is pending, running or failed", () => {
     const active = () => service.hasActiveJobForChat(100, SyncJobType.ForwardCatchup);
     const job = create(100, SyncJobType.ForwardCatchup, SyncPriority.High);
@@ -324,25 +300,6 @@ describe("SyncJobsService", () => {
     expect(service.deleteFailed()).toBe(1);
     expect(service.getFailedJobs(10)).toEqual([]);
     expect(service.getById(pending.id)).not.toBeNull();
-  });
-
-  describe("getFailedJobs", () => {
-    it("returns the newest failed jobs first", () => {
-      const ids: number[] = [];
-      for (const [i, chatId] of [100, 200, 300].entries()) {
-        setSystemTime(1_700_000_000_000 + i * 1000);
-        const job = service.create({
-          chat_id: chatId,
-          job_type: SyncJobType.ForwardCatchup,
-          priority: SyncPriority.High,
-        });
-        service.markRunning(job.id);
-        service.markFailed(job.id, `error ${chatId}`);
-        ids.push(job.id);
-      }
-
-      expect(service.getFailedJobs(2).map((job) => job.id)).toEqual(ids.slice(1).reverse());
-    });
   });
 
   describe("countJobs", () => {

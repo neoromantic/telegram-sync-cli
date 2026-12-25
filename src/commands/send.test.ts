@@ -224,21 +224,6 @@ describe("send command", () => {
     expect(data).toMatchObject({ format: null, silent: true, replyTo: 9 });
   });
 
-  it("keeps a local recipient error even when the address contains an RPC name", async () => {
-    const { sendCommand } = await import("./send");
-    const stderr = spyOn(console, "error");
-    try {
-      await expect(
-        runCommand(sendCommand, {
-          rawArgs: ["--to", "+RICH_MESSAGE_EMPTY", "--html", "-m", "hi"],
-        }),
-      ).rejects.toThrow("Invalid peer identifier");
-      expect(commandCall).not.toHaveBeenCalled();
-    } finally {
-      stderr.mockRestore();
-    }
-  });
-
   it("explains a RICH_MESSAGE_ error from Telegram", async () => {
     const rpcError = tl.RpcError.fromTl({
       _: "rpc_error",

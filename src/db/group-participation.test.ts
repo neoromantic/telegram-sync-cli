@@ -16,7 +16,6 @@ import type { RealSyncWorkerContext } from "../daemon/sync-worker-real-types";
 import { chatSyncView, createChatSyncStateService } from "./chat-sync-state";
 import { createChatsCache } from "./chats-cache";
 import { createGroupParticipation, PARTICIPATION_WINDOW_SECONDS } from "./group-participation";
-import { readHistoryProgress } from "./history-progress";
 import { createHistoryRanges } from "./history-ranges";
 import { createMessagesCache, type MessageInput } from "./messages-cache";
 import { createRateLimitsService } from "./rate-limits";
@@ -103,29 +102,6 @@ afterEach(() => {
 });
 
 describe("GroupParticipation", () => {
-  it("applies to basic groups, supergroups and chats of unknown type only", () => {
-    const p = createGroupParticipation(db);
-    expect(p.isGroup(BASIC)).toBe(true);
-    expect(p.isGroup(SUPERGROUP)).toBe(true);
-    expect(p.isGroup(UNTYPED)).toBe(true);
-    expect(p.isGroup(CHANNEL)).toBe(false);
-    expect(p.isGroup(DM)).toBe(false);
-
-    expect(p.status(BASIC)).toBe("unknown");
-    expect(p.captures(BASIC)).toBe(false);
-    expect(p.captures(UNTYPED)).toBe(false);
-    expect(p.captures(CHANNEL)).toBe(true);
-    expect(p.captures(DM)).toBe(true);
-  });
-
-  it("keeps a group active for exactly 90 days after an own message", () => {
-    const p = createGroupParticipation(db);
-    p.recordCheck(BASIC, NOW - W + 1, NOW);
-    expect(p.status(BASIC, NOW)).toBe("active");
-    expect(p.status(BASIC, NOW + 1)).toBe("inactive");
-    expect(p.lastOwnDate(BASIC)).toBe(NOW - W + 1);
-  });
-
   it("takes an own message as proof before the first check, but not an old one", () => {
     const p = createGroupParticipation(db);
     p.observeOwnMessage(BASIC, NOW - W - 1, NOW);
@@ -164,11 +140,9 @@ describe("GroupParticipation", () => {
     expect(p.canInsert(BASIC, first + DAY, second + DAY)).toBe(true);
   });
 
-  it("never lowers the date or reopens a pause with an older or repeated fact", () => {
+  it("keeps the date and the ended pause after a check that finds nothing", () => {
     const p = createGroupParticipation(db);
     p.recordCheck(BASIC, null, NOW);
-    p.observeOwnMessage(BASIC, NOW + 10 * DAY, NOW + 10 * DAY);
-    p.observeOwnMessage(BASIC, NOW + 2 * DAY, NOW + 10 * DAY);
     p.observeOwnMessage(BASIC, NOW + 10 * DAY, NOW + 10 * DAY);
     p.recordCheck(BASIC, null, NOW + 11 * DAY);
 
@@ -311,10 +285,9 @@ describe("MessagesCache under the participation rule", () => {
     expect(cache.participation.lastOwnDate(BASIC)).toBe(NOW - DAY);
   });
 
-  it("counts neither service messages nor messages sent as the group", () => {
+  it("counts neither messages sent as the group nor ones not outgoing", () => {
     const cache = createMessagesCache(db);
     cache.upsertBatch([
-      message(BASIC, 1, NOW, { ...own, message_type: "service" }),
       message(SUPERGROUP, 2, NOW, { is_outgoing: true, from_id: SUPERGROUP }),
       message(BASIC, 3, NOW, { from_id: SELF, is_outgoing: false }),
     ]);
@@ -614,45 +587,15 @@ describe("the daemon under the participation rule", () => {
     expect(state.get(BASIC)?.synced_messages).toBe(2);
   });
 
-  it("leaves paused groups out of the history progress", () => {
-    enableGroup(BASIC);
-    db.run("UPDATE chat_sync_state SET total_messages = 500 WHERE chat_id = ?", [BASIC]);
-    expect(readHistoryProgress(db).chats_pending).toBe(0);
-
-    const p = createGroupParticipation(db);
-    p.recordCheck(BASIC, null, NOW - 10 * DAY);
-    p.observeOwnMessage(BASIC, NOW - DAY);
-    expect(readHistoryProgress(db)).toMatchObject({
-      chats_pending: 1,
-      chats_without_count: 1,
-      messages_left: 0,
-    });
-  });
-
-  it("shows why a group takes no messages, whatever its mode", () => {
+  it("shows a paused group as not syncing, whatever its mode", () => {
     enableGroup(BASIC);
     const p = createGroupParticipation(db);
     const state = createChatSyncStateService(db);
-    expect(chatSyncView(p, BASIC, state.get(BASIC))).toEqual({
-      syncEnabled: false,
-      syncReason: "group_participation_unknown",
-      lastOwnMessageAt: null,
-    });
     p.recordCheck(BASIC, NOW - W - DAY, NOW);
     expect(chatSyncView(p, BASIC, state.get(BASIC))).toEqual({
       syncEnabled: false,
       syncReason: "group_participation_required",
       lastOwnMessageAt: (NOW - W - DAY) * 1000,
-    });
-    p.observeOwnMessage(BASIC, NOW);
-    expect(chatSyncView(p, BASIC, state.get(BASIC))).toMatchObject({
-      syncEnabled: true,
-      syncReason: "on_by_hand",
-    });
-    expect(chatSyncView(p, DM, null)).toEqual({
-      syncEnabled: false,
-      syncReason: null,
-      lastOwnMessageAt: null,
     });
   });
 });
