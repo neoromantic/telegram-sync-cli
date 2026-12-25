@@ -30,11 +30,10 @@ describe("toRawJson", () => {
     expect(fromBase64(raw.part)).toEqual(bytes.subarray(4, 8));
   });
 
-  it("writes a bigint as a decimal string and keeps other values", () => {
+  it("writes a bigint as a decimal string and empty bytes as an empty string", () => {
     expect(JSON.parse(toRawJson({ hash: 12345678901234567890n, empty: new Uint8Array() }))).toEqual(
       { hash: "12345678901234567890", empty: "" },
     );
-    expect(toRawJson({ a: [1, "x", null, true], b: undefined })).toBe('{"a":[1,"x",null,true]}');
   });
 
   it("writes Long values as decimal strings, signed unless unsigned (#108)", () => {

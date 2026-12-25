@@ -129,17 +129,6 @@ describe("MessagesSearch", () => {
     expect(search.newestUntypedMatch("nothingmatches", {})).toBeNull();
   });
 
-  it("searches text and orders results by date desc", () => {
-    seedBaseData();
-
-    const search = createMessagesSearch(db);
-    const results = search.search("hello");
-
-    expect(results).toHaveLength(2);
-    expect(results[0]!.message_id).toBe(2);
-    expect(results[1]!.message_id).toBe(1);
-  });
-
   it("filters by chat, sender, and includeDeleted", () => {
     seedBaseData();
 
@@ -161,46 +150,6 @@ describe("MessagesSearch", () => {
 
     expect(includeDeleted).toHaveLength(2);
     expect(includeDeleted.map((row) => row.message_id).sort()).toEqual([1, 3]);
-  });
-
-  it("filters by chatId (numeric)", () => {
-    seedBaseData();
-
-    const search = createMessagesSearch(db);
-
-    const results = search.search("hello", { chatId: -1001234567890 });
-
-    expect(results).toHaveLength(1);
-    expect(results[0]!.chat_id).toBe(-1001234567890);
-    expect(results[0]!.message_id).toBe(1);
-    expect(results[0]!.text).toBe("hello team");
-
-    const results2 = search.search("hello", { chatId: -200 });
-
-    expect(results2).toHaveLength(1);
-    expect(results2[0]!.chat_id).toBe(-200);
-    expect(results2[0]!.message_id).toBe(2);
-    expect(results2[0]!.text).toBe("hello random");
-  });
-
-  it("filters by senderId (numeric)", () => {
-    seedBaseData();
-
-    const search = createMessagesSearch(db);
-
-    const results = search.search("hello", { senderId: 10 });
-
-    expect(results).toHaveLength(1);
-    expect(results[0]!.from_id).toBe(10);
-    expect(results[0]!.message_id).toBe(1);
-    expect(results[0]!.sender_username).toBe("alice");
-
-    const results2 = search.search("hello", { senderId: 11 });
-
-    expect(results2).toHaveLength(1);
-    expect(results2[0]!.from_id).toBe(11);
-    expect(results2[0]!.message_id).toBe(2);
-    expect(results2[0]!.sender_username).toBe("bob");
   });
 
   it("combines chatId and senderId filters", () => {

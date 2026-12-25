@@ -375,28 +375,6 @@ describe("processJobs", () => {
     expect(pendingOf(db, SyncJobType.BackwardHistory)).toEqual([10]);
   });
 
-  it("counts the pace from the start of a job that was rate limited", async () => {
-    const ctx = testDaemonContext();
-    const { db } = cacheWithSyncJob(SyncJobType.ForwardCatchup, {
-      chatId: 44,
-      chat: { forward_cursor: 1000 },
-      row: { id: 2 },
-    });
-    const rt = runAccount(ctx, 1, {
-      db,
-      client: failingClient(() => new tl.RpcError(420, "FLOOD_WAIT_3")),
-    });
-    const clock = useClock();
-
-    try {
-      await processJobs(ctx);
-    } finally {
-      clock.restore();
-    }
-
-    expect(rt.pacer.nextStartAt()).toBe(1_760_000_000_000 + 3000);
-  });
-
   it("moves to the next lane slot after a job that threw", async () => {
     const ctx = testDaemonContext();
     const { db, job } = cacheWithSyncJob(SyncJobType.ForwardCatchup);

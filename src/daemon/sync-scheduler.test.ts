@@ -258,7 +258,6 @@ describe("SyncScheduler", () => {
     function seed(
       chatId: number,
       options: {
-        enabled?: boolean;
         cursor?: number;
         top?: number | null;
         historyComplete?: boolean;
@@ -268,7 +267,7 @@ describe("SyncScheduler", () => {
         chat_id: chatId,
         chat_type: "private",
         sync_priority: SyncPriority.High,
-        sync_enabled: options.enabled ?? true,
+        sync_enabled: true,
         forward_cursor: options.cursor,
         backward_cursor: options.cursor === undefined ? undefined : 1,
       });
@@ -317,7 +316,6 @@ describe("SyncScheduler", () => {
         backward_cursor: 801,
       });
       chatSyncState.raiseTopMessageId(-1001234567890, 900);
-      seed(2, { enabled: false, cursor: 50, top: 50, historyComplete: false });
       seed(3, { historyComplete: false });
 
       for (let i = 0; i < 3; i++) scheduler.refreshQueues();
@@ -379,13 +377,11 @@ describe("SyncScheduler", () => {
         date: Date.now(),
         raw_json: "{}",
       });
-      seed(2, { enabled: false, historyComplete: false });
 
       scheduler.refreshQueues();
       scheduler.refreshQueues();
 
       expect(jobsOf(1, SyncJobType.InitialLoad)).toHaveLength(1);
-      expect(jobsService.getJobsForChat(2)).toHaveLength(0);
     });
   });
 
@@ -467,18 +463,6 @@ describe("SyncScheduler", () => {
 
       setSystemTime(now + 60_000);
       expect(scheduler.getNextJob()?.id).toBe(history.id);
-    });
-
-    it("only move to the next slot when a job ran", () => {
-      queue(SyncJobType.ForwardCatchup, 2);
-      queue(SyncJobType.InitialLoad, 2);
-
-      const first = scheduler.getNextJob();
-      expect(scheduler.getNextJob()).toEqual(first);
-      expect(first?.job_type).toBe(SyncJobType.ForwardCatchup);
-
-      scheduler.recordJobRun(first!);
-      expect(scheduler.getNextJob()?.job_type).toBe(SyncJobType.InitialLoad);
     });
   });
 

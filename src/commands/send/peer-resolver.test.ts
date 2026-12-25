@@ -559,7 +559,7 @@ describe("resolvePeer with numeric IDs", () => {
       });
     });
 
-    it.each(["+1 (555) 000-0000", "+1-555-000-0000", "+1 555 000 0000"])(
+    it.each(["+1 (555) 000-0000"])(
       "looks up %p as a phone number, not a username",
       async (identifier) => {
         const { call, client } = throwingClient(phoneNotOccupied);

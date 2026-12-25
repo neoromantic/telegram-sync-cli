@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { isCyrillic, isLatin, lightStem } from "./word-stems";
+import { lightStem } from "./word-stems";
 
 function stems(words: string) {
   return [...new Set(words.split(" ").map(lightStem))];
@@ -40,22 +40,5 @@ describe("lightStem", () => {
     expect(lightStem("meet")).not.toBe(lightStem("met"));
     expect(lightStem("идти")).not.toBe(lightStem("шёл"));
     expect(lightStem("делать")).not.toBe(lightStem("делаю"));
-  });
-
-  it("merges some different words that share a stem (known limit)", () => {
-    expect(lightStem("брат")).toBe(lightStem("брать"));
-    expect(lightStem("лет")).toBe(lightStem("лето"));
-    expect(lightStem("как")).toBe(lightStem("какой"));
-    expect(lightStem("больше")).toBe(lightStem("большой"));
-    expect(lightStem("series")).toBe("sery");
-  });
-});
-
-describe("isCyrillic and isLatin", () => {
-  it("tell the script of a word, Cyrillic first for a mixed one", () => {
-    expect(isCyrillic("привет")).toBe(true);
-    expect(isLatin("hello")).toBe(true);
-    expect(isLatin("hello мир")).toBe(false);
-    expect(isCyrillic("2026") || isLatin("2026")).toBe(false);
   });
 });

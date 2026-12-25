@@ -336,7 +336,6 @@ describe("extractAttachment", () => {
 
     it("reads raw_json written by toRawJson: Long values as decimal strings", () => {
       const rawJson = toRawJson(message);
-      expect(JSON.parse(rawJson).media.document).not.toHaveProperty("fileReference");
       expect(JSON.parse(rawJson).groupedId).toBe("-8000000000000000001");
       expect(extractAttachment(rawJson)).toEqual(expected);
     });

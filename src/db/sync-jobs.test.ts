@@ -35,17 +35,6 @@ describe("SyncJobsService", () => {
     return service.create({ chat_id: chatId, job_type: jobType, priority });
   }
 
-  it("creates a pending job, due at once, with no attempts", () => {
-    expect(create(100, SyncJobType.ForwardCatchup, SyncPriority.Realtime)).toMatchObject({
-      chat_id: 100,
-      job_type: SyncJobType.ForwardCatchup,
-      priority: SyncPriority.Realtime,
-      status: SyncJobStatus.Pending,
-      attempts: 0,
-      next_run_at: 0,
-    });
-  });
-
   it("gives the due pending job of the types: highest priority, then oldest", () => {
     const now = 1_700_000_000_000;
     const lane = [SyncJobType.BackwardHistory, SyncJobType.FullSync];

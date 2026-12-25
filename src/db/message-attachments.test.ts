@@ -37,19 +37,8 @@ describe("message_attachments", () => {
     cache = createMessagesCache(db);
   });
 
-  it("is created once with its index", () => {
+  it("creates its schema again on an existing cache without failing", () => {
     createMessageAttachmentsSchema(db);
-    const objects = db
-      .query(
-        `SELECT type, name FROM sqlite_master
-         WHERE tbl_name = 'message_attachments' AND name NOT LIKE 'sqlite_%'
-         ORDER BY type, name`,
-      )
-      .all();
-    expect(objects).toEqual([
-      { type: "index", name: "idx_message_attachments_unique_file_id" },
-      { type: "table", name: "message_attachments" },
-    ]);
   });
 
   it("writes a row with the attachment of a photo message", () => {

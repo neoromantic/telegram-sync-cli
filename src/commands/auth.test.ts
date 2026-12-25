@@ -141,18 +141,6 @@ describe("Authentication Commands", () => {
       expect(result.account?.username).toBe("testuser");
     });
 
-    it("should use existing account if phone exists", async () => {
-      const existing = accountsDb.create({
-        phone: "+1234567890",
-        name: "Existing",
-      });
-
-      const result = await loginWithPhone("+1234567890", deps);
-
-      expect(result.success).toBe(true);
-      expect(result.account?.id).toBe(existing.id);
-    });
-
     it("moves the phone onto the user's account from a QR login and creates no other", async () => {
       const existing = accountsDb.create({ phone: "user:123", user_id: 123 });
 

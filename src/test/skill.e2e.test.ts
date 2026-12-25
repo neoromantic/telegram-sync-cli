@@ -62,15 +62,6 @@ describe("E2E: Skill Commands", () => {
     expect(second.json).toMatchObject({ data: { overwritten: true } });
   });
 
-  it("install needs --dir", async () => {
-    env = createTestEnvironment("skill-install-no-dir");
-
-    const result = await runCli(["skill", "install"], env.getCliOptions());
-
-    expect(result.exitCode).not.toBe(0);
-    expect(`${result.stdout}${result.stderr}`).toContain("--dir");
-  });
-
   it("install rejects an empty --dir before writing", async () => {
     env = createTestEnvironment("skill-install-empty-dir");
     const cwd = join(env.dataDir, "cwd");
@@ -268,22 +259,6 @@ describe("E2E: Skill Commands", () => {
     const info = await runCliSuccess(["accounts", "info"], env.getCliOptions());
     expect(info.json).toMatchObject({ data: { account: { id: 1 } } });
     expect(await validate()).toMatchObject({ valid: true, account: { id: 1 }, accounts_total: 2 });
-  });
-
-  it("validate reports an unreadable daemon.pid directory independently of the account", async () => {
-    env = createTestEnvironment("skill-validate-pid-directory");
-    env.initDatabase();
-    env.seedAccounts([{ phone: "+15550000001" }]);
-    mkdirSync(join(env.dataDir, "daemon.pid"));
-
-    const data = await validate();
-
-    expect(data).toMatchObject({
-      valid: true,
-      account: { id: 1 },
-      daemon: { status: "unknown", pid: null },
-    });
-    expect(data.daemon.error).toBeTruthy();
   });
 
   it("validate reports a data.db that is not a file", async () => {

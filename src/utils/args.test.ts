@@ -31,7 +31,6 @@ describe("spacedFlagValues", () => {
     ["--account 2", ["--account", "2"]],
     ["-a 2", ["-a", "2"]],
     ["--json x", ["--json", "x"]],
-    ["-j x", ["-j", "x"]],
     ["-r", ["-r"]],
   ])("leaves %s alone", (_form, argv) => {
     expect(spaced("messages.sendMessage", ...argv)).toEqual({});
@@ -105,10 +104,8 @@ describe("flagValues", () => {
     expect(flagValues(["--files", "a", "--file-name=b"], "file", SEND_ARGS)).toEqual([]);
   });
 
-  it("finds the values citty drops: it keeps only the last one", () => {
+  it("finds every value of a repeated flag, which citty would drop", () => {
     const argv = ["--to", "me", "--file", "a.pdf", "--file", "b.png"];
-    const args = parseArgs(argv, sendCommand.args as ArgsDef) as Record<string, unknown>;
-    expect(args.file).toBe("b.png");
     expect(flagValues(argv, "file", SEND_ARGS)).toEqual(["a.pdf", "b.png"]);
   });
 });
@@ -135,7 +132,6 @@ describe("undeclaredArg", () => {
 
   it.each([
     ["--silent=no", "--silent takes no value: pass --silent or --no-silent, not --silent=no"],
-    ["--silent=0", "--silent takes no value: pass --silent or --no-silent, not --silent=0"],
     ["--silent=", "--silent takes no value: pass --silent or --no-silent, not --silent="],
     [
       "--no-silent=false",

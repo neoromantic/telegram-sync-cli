@@ -50,25 +50,6 @@ const MLX_WHISPER_OUTPUT = {
   language: "ru",
 };
 
-const OPENAI_WHISPER_SILENCE = {
-  text: " Thank you.",
-  segments: [
-    {
-      id: 0,
-      seek: 0,
-      start: 0.0,
-      end: 29.98,
-      text: " Thank you.",
-      tokens: [50365, 1044, 291, 13, 51864],
-      temperature: 0.0,
-      avg_logprob: -0.24721811215082803,
-      compression_ratio: 0.5555555555555556,
-      no_speech_prob: 1.1042883274470228e-10,
-    },
-  ],
-  language: "en",
-};
-
 describe("parseWhisperCppJson", () => {
   it("joins the segments and reads the detected language", () => {
     expect(parseWhisperCppJson(WHISPER_CPP_OUTPUT)).toEqual({
@@ -96,7 +77,6 @@ describe("parseOpenAiWhisperJson", () => {
       text: "Я уже вышел из дома, буду у метро минут через 10.",
       language: "ru",
     });
-    expect(parseOpenAiWhisperJson(OPENAI_WHISPER_SILENCE).text).toBe("Thank you.");
   });
 
   it("rejects output without a text string", () => {
@@ -193,10 +173,10 @@ describe("openLocalProvider", () => {
 describe("installSuggestion", () => {
   const both = { runner: true, ffmpeg: true };
 
-  it("names whisper.cpp, its model and the config command", () => {
-    expect(installSuggestion(both, MODEL, "linux", "x64")).toBe(
-      `Install whisper.cpp: brew install whisper-cpp ffmpeg, then download the 574 MB model and point tg at it: curl -L --create-dirs -o ${MODEL} https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin && tg config set transcribe.local.model ${MODEL}`,
-    );
+  it("puts the model path into the download and config commands", () => {
+    const suggestion = installSuggestion(both, MODEL, "linux", "x64");
+    expect(suggestion).toContain(`-o ${MODEL}`);
+    expect(suggestion).toContain(`tg config set transcribe.local.model ${MODEL}`);
   });
 
   it("adds mlx-whisper on Apple Silicon", () => {

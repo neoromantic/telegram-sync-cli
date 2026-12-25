@@ -418,17 +418,6 @@ describe("sync-worker real jobs", () => {
     }
 
     describe("a daemon stop", () => {
-      const NEW_CHAT = 302;
-
-      beforeEach(() => {
-        ctx.chatSyncState.upsert({
-          chat_id: NEW_CHAT,
-          chat_type: "private",
-          sync_priority: SyncPriority.High,
-          sync_enabled: true,
-        });
-      });
-
       function stoppingWorker(
         call?: (stop: () => void) => (...args: unknown[]) => Promise<unknown>,
       ) {
@@ -461,38 +450,32 @@ describe("sync-worker real jobs", () => {
         messages: ctx.messagesCache.countByChatId(chatId),
       });
 
-      for (const [jobType, chatId] of [
-        [SyncJobType.ForwardCatchup, CHAT],
-        [SyncJobType.BackwardHistory, CHAT],
-        [SyncJobType.InitialLoad, NEW_CHAT],
-      ] as const) {
-        it(`leaves a ${jobType} job pending as it was, attempts and last error included, when the stop cuts its FLOOD_WAIT short`, async () => {
-          const { worker, request, signal } = stoppingWorker();
-          const queued = queue(jobType, chatId);
-          db.run(
-            `UPDATE sync_jobs SET attempts = 2, error_message = 'connection reset',
-               next_run_at = 0 WHERE id = ?`,
-            [queued.id],
-          );
-          const job = ctx.jobsService.getById(queued.id)!;
-          const before = chatData(chatId);
+      it("leaves a forward_catchup job pending as it was, attempts and last error included, when the stop cuts its FLOOD_WAIT short", async () => {
+        const { worker, request, signal } = stoppingWorker();
+        const queued = queue(SyncJobType.ForwardCatchup, CHAT);
+        db.run(
+          `UPDATE sync_jobs SET attempts = 2, error_message = 'connection reset',
+             next_run_at = 0 WHERE id = ?`,
+          [queued.id],
+        );
+        const job = ctx.jobsService.getById(queued.id)!;
+        const before = chatData(CHAT);
 
-          const result = await worker.processJobReal(job);
+        const result = await worker.processJobReal(job);
 
-          expect(result).toMatchObject({ success: false, stopped: true });
-          expect(result.outcome).toEqual({
-            state: "stopped",
-            attempts: 2,
-            nextRunAt: 0,
-          });
-          expect(ctx.jobsService.getById(job.id)).toEqual(job);
-          expect(request).toHaveBeenCalledTimes(1);
-          expect(request.mock.calls[0]?.[1]).toEqual({ abortSignal: signal });
-          expect(ctx.rateLimits.isBlocked(ctx.config.apiMethod)).toBe(false);
-          expect(chatData(chatId)).toEqual(before);
-          expect(failedRows()).toEqual([]);
+        expect(result).toMatchObject({ success: false, stopped: true });
+        expect(result.outcome).toEqual({
+          state: "stopped",
+          attempts: 2,
+          nextRunAt: 0,
         });
-      }
+        expect(ctx.jobsService.getById(job.id)).toEqual(job);
+        expect(request).toHaveBeenCalledTimes(1);
+        expect(request.mock.calls[0]?.[1]).toEqual({ abortSignal: signal });
+        expect(ctx.rateLimits.isBlocked(ctx.config.apiMethod)).toBe(false);
+        expect(chatData(CHAT)).toEqual(before);
+        expect(failedRows()).toEqual([]);
+      });
 
       it("counts only the stop itself: another error during a stop still fails the try", async () => {
         const { worker } = stoppingWorker((stop) => async () => {

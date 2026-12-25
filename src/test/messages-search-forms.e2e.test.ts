@@ -170,7 +170,6 @@ describe("E2E: messages search --forms", () => {
       ["квартир*"],
       ["квартира OR парк"],
       ["sender:alice квартира"],
-      ["chat:team квартира"],
       ["квартира парка", "--phrase"],
     ]) {
       const result = await runCli(

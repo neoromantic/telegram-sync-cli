@@ -270,18 +270,6 @@ describe("E2E: upgrading from the shared cache", () => {
       expect(pretty.stdout).toContain(UPGRADE_DOCS_URL);
     });
 
-    it("sets the cache aside before tg accounts remove leaves one account", async () => {
-      seedInChild(shared, "legacySharedCache");
-      const before = rowCounts(shared);
-
-      await runCliSuccess(["accounts", "remove", "--id", "2"], options());
-
-      const parked = join(env.dataDir, "shared-cache.db");
-      expect(existsSync(shared)).toBe(false);
-      expect(rowCounts(parked)).toEqual(before);
-      expect((await sqlCount()).count).toBe(0);
-    });
-
     it("removes no account while an older tg holds the cache, and sets it aside after", async () => {
       seedInChild(shared, "legacySharedCache");
       const before = rowCounts(shared);

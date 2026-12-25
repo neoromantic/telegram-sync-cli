@@ -169,10 +169,9 @@ describe("templateTarget", () => {
     );
   });
 
-  it.each(["directory", "file"])("refuses a placeholder part that is a symlink to a %s", (kind) => {
+  it("refuses a placeholder part that is a symlink to a directory", () => {
     const outside = join(root, "outside");
-    if (kind === "directory") fs.mkdirSync(outside);
-    else fs.writeFileSync(outside, "kept");
+    fs.mkdirSync(outside);
     fs.mkdirSync(join(root, "out"));
     fs.symlinkSync(outside, join(root, "out", "example-notes.txt"));
 

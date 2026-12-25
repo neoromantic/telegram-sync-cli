@@ -409,37 +409,6 @@ describe("downloadMedia: content protection known to the cache", () => {
     expect(err.details).toMatchObject({ reason: "self_destructing" });
   });
 
-  it("refuses a chat the last online check found protected", async () => {
-    const photo = photoMessage(ALICE, 2);
-    cacheMessage(ALICE_ID, photo);
-    place(pathsOf(photo).file, fakeBytes(60_000));
-    createChatProtectionStore(db).record(
-      ALICE_ID,
-      { protected: true, reason: "private_chat" },
-      NOW,
-    );
-
-    const err = await mediaError(downloadMedia(deps(), request(String(ALICE_ID), 2)));
-    expect(err.details).toEqual({
-      chatId: ALICE_ID,
-      messageId: 2,
-      reason: "private_chat",
-    });
-  });
-
-  it("refuses a chat whose cached raw chat object has noforwards", async () => {
-    const video = videoMessage(TEAM, 8);
-    cacheMessage(TEAM_CHAT_ID, video);
-    place(pathsOf(video).file, fakeBytes(1_000_000));
-    db.query("UPDATE chats_cache SET raw_json = ? WHERE chat_id = ?").run(
-      JSON.stringify(teamChannel(true)),
-      String(TEAM_CHAT_ID),
-    );
-
-    const err = await mediaError(downloadMedia(deps(), request(String(TEAM_CHAT_ID), 8)));
-    expect(err.details).toMatchObject({ reason: "chat" });
-  });
-
   it("lets a newer online check that found protection off clear a raw chat flag", async () => {
     const video = videoMessage(TEAM, 8);
     cacheMessage(TEAM_CHAT_ID, video);

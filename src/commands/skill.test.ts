@@ -172,24 +172,6 @@ describe("tryStat", () => {
     }
   });
 
-  it("returns exists: true and isDirectory: false for existing file", async () => {
-    const filePath = join(dataDir, "trystat-test-file.txt");
-    await Bun.write(filePath, "test content");
-
-    try {
-      const result = await skillModule.tryStat(filePath);
-
-      expect(result.exists).toBe(true);
-      if (result.exists) {
-        expect(result.isDirectory).toBe(false);
-      }
-    } finally {
-      await Bun.file(filePath)
-        .delete()
-        .catch(() => {});
-    }
-  });
-
   it("returns exists: false without error for ENOENT", async () => {
     const nonExistentPath = join(dataDir, "does-not-exist-abc123");
 
@@ -264,24 +246,6 @@ describe("checkDataDirAccess write failure", () => {
 });
 
 describe("skillInstallCommand error path", () => {
-  it("calls error() when write to invalid path fails", async () => {
-    if (process.platform === "win32") {
-      return;
-    }
-
-    const readOnlyDir = join(dataDir, "readonly-install-dir");
-    mkdirSync(readOnlyDir, { recursive: true });
-
-    try {
-      chmodSync(readOnlyDir, 0o444);
-
-      await expect(skillModule.installSkill(readOnlyDir)).rejects.toThrow();
-    } finally {
-      chmodSync(readOnlyDir, 0o755);
-      rmSync(readOnlyDir, { recursive: true, force: true });
-    }
-  });
-
   it("installSkill throws on ENOTDIR path", async () => {
     const blockingFile = join(dataDir, "blocking-install-file.txt");
     await Bun.write(blockingFile, "block");

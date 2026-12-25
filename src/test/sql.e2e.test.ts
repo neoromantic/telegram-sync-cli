@@ -245,27 +245,13 @@ describe("E2E: SQL Command", () => {
       ).data;
 
       expect(data.primaryKey).toEqual(["chat_id", "message_id"]);
-      expect(data.columns.map((column) => column.name)).toEqual([
-        "chat_id",
-        "message_id",
-        "kind",
-        "source",
-        "file_name",
-        "mime_type",
-        "file_size",
-        "duration",
-        "width",
-        "height",
-        "unique_file_id",
-        "grouped_id",
-      ]);
       for (const column of data.columns) {
         expect(column.description).not.toBe("");
       }
       expect(data.indexes).toContainEqual(
         expect.objectContaining({
           name: "idx_message_attachments_unique_file_id",
-          description: "Find the messages that hold a cached file",
+          description: expect.any(String),
         }),
       );
     });

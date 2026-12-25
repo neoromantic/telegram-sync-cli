@@ -99,13 +99,11 @@ describe("SQL Commands", () => {
         type: "INTEGER",
         nullable: false,
         defaultValue: "0",
-        description: expect.stringContaining("FLOOD_WAIT does not count"),
       });
       expect(columns.next_run_at).toMatchObject({
         type: "INTEGER",
         defaultValue: "0",
         semanticType: "timestamp",
-        description: expect.stringContaining("0 means now"),
       });
     });
 

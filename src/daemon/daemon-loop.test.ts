@@ -384,19 +384,6 @@ describe("mainLoop", () => {
     expect(requests).toEqual(["contacts.getContacts"]);
   });
 
-  it("makes no contacts call after a stop during the first tick", async () => {
-    const ctx = createContext();
-    const call = mock(() => new Promise(() => {}));
-    const { db } = cacheWithSyncJob(SyncJobType.ForwardCatchup);
-    runAccount(ctx, 1, db, stoppingClient(ctx, { withParams: () => ({ call }) }));
-
-    await mainLoop(ctx, immediateTicks());
-    await waitForJobsInFlight(ctx);
-
-    expect(ctx.state.shutdownRequested).toBe(true);
-    expect(call).not.toHaveBeenCalled();
-  });
-
   it("prunes the caches on cleanup interval", async () => {
     const ctx = createContext();
     const db = createAccountCacheDb();

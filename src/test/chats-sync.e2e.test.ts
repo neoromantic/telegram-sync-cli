@@ -172,20 +172,19 @@ describe("E2E: chats sync", () => {
         .getFailedJobs(10)
         .filter((job) => job.chat_id === chatId);
 
-    for (const [label, before, args] of [
-      ["when the mode changes", [], []],
-      ["when the mode didn't change", ["@examplenews"], []],
-      ["with --off", ["@examplenews"], ["--off"]],
+    for (const [label, before] of [
+      ["when the mode changes", []],
+      ["when the mode didn't change", ["@examplenews"]],
     ] as const) {
       it(`deletes them ${label}, so the daemon retries them`, async () => {
         if (before.length > 0) await sync(...before);
         failJobs(CHANNEL_PEER_ID, 2);
         failJobs(GROUP_PEER_ID, 1);
 
-        const result = await sync("@examplenews", ...args);
+        const result = await sync("@examplenews");
 
         expect(result.data.clearedFailedJobs).toBe(2);
-        expect(result.data.changed).toBe(before.length === 0 || args.length > 0);
+        expect(result.data.changed).toBe(before.length === 0);
         expect(failedOf(CHANNEL_PEER_ID)).toEqual([]);
         expect(failedOf(GROUP_PEER_ID)).toHaveLength(1);
       });

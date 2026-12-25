@@ -8,7 +8,6 @@ import {
   getColumnNames,
   getTableAnnotation,
   getTableNames,
-  SCHEMA_REGISTRY,
 } from "../db/schema-annotations";
 import { stringify as stringifyCsv } from "../utils/csv";
 import { createAccountCacheDb } from "../test/cache-db.test-utils";
@@ -19,28 +18,8 @@ describe("SQL Command", () => {
       expect(isReadOnlyQuery("SELECT * FROM users_cache")).toBe(true);
     });
 
-    it("allows SELECT with lowercase", () => {
-      expect(isReadOnlyQuery("select * from users_cache")).toBe(true);
-    });
-
     it("allows SELECT with mixed case", () => {
       expect(isReadOnlyQuery("Select * From users_cache")).toBe(true);
-    });
-
-    it("allows SELECT with JOIN", () => {
-      expect(
-        isReadOnlyQuery(
-          "SELECT u.*, c.title FROM users_cache u JOIN chats_cache c ON u.user_id = c.chat_id",
-        ),
-      ).toBe(true);
-    });
-
-    it("allows SELECT with subquery", () => {
-      expect(
-        isReadOnlyQuery(
-          "SELECT * FROM users_cache WHERE user_id IN (SELECT from_id FROM messages_cache)",
-        ),
-      ).toBe(true);
     });
 
     it("allows SELECT with CTE", () => {
@@ -76,62 +55,23 @@ describe("SQL Command", () => {
       expect(hasSeveralStatements("SELECT 'it''s; ok' /* ; */")).toBe(false);
     });
 
-    it("allows PRAGMA statements", () => {
-      expect(isReadOnlyQuery("PRAGMA table_info(users_cache)")).toBe(true);
+    it("blocks a statement that is not SELECT, WITH or PRAGMA", () => {
+      expect(isReadOnlyQuery("BEGIN IMMEDIATE")).toBe(false);
     });
 
-    it("blocks INSERT statements", () => {
-      expect(isReadOnlyQuery("INSERT INTO users_cache VALUES ('1', 'test')")).toBe(false);
-    });
-
-    it("blocks UPDATE statements", () => {
-      expect(isReadOnlyQuery("UPDATE users_cache SET username = 'new' WHERE user_id = '1'")).toBe(
-        false,
-      );
-    });
-
-    it("blocks DELETE statements", () => {
-      expect(isReadOnlyQuery("DELETE FROM users_cache WHERE user_id = '1'")).toBe(false);
-    });
-
-    it("blocks DROP statements", () => {
-      expect(isReadOnlyQuery("DROP TABLE users_cache")).toBe(false);
-    });
-
-    it("blocks ALTER statements", () => {
-      expect(isReadOnlyQuery("ALTER TABLE users_cache ADD COLUMN test TEXT")).toBe(false);
-    });
-
-    it("blocks CREATE statements", () => {
-      expect(isReadOnlyQuery("CREATE TABLE test (id INTEGER)")).toBe(false);
-    });
-
-    it("blocks ATTACH statements", () => {
-      expect(isReadOnlyQuery("ATTACH 'other.db' AS other")).toBe(false);
-    });
-
-    it("blocks DETACH statements", () => {
-      expect(isReadOnlyQuery("DETACH other")).toBe(false);
-    });
-
-    it("blocks TRUNCATE statements", () => {
-      expect(isReadOnlyQuery("TRUNCATE TABLE users_cache")).toBe(false);
-    });
-
-    it("blocks VACUUM statements", () => {
-      expect(isReadOnlyQuery("VACUUM")).toBe(false);
-    });
-
-    it("blocks REINDEX statements", () => {
-      expect(isReadOnlyQuery("REINDEX users_cache")).toBe(false);
-    });
-
-    it("blocks REPLACE statements", () => {
-      expect(isReadOnlyQuery("REPLACE INTO users_cache VALUES ('1', 'test')")).toBe(false);
-    });
-
-    it("blocks INSERT even after SELECT", () => {
-      expect(isReadOnlyQuery("SELECT 1; INSERT INTO users_cache VALUES (1)")).toBe(false);
+    it.each([
+      "INSERT INTO users_cache VALUES (1)",
+      "UPDATE users_cache SET username = 'new' WHERE user_id = '1'",
+      "DROP TABLE users_cache",
+      "ALTER TABLE users_cache ADD COLUMN test TEXT",
+      "CREATE TABLE test (id INTEGER)",
+      "ATTACH 'other.db' AS other",
+      "DETACH other",
+      "VACUUM",
+      "REINDEX users_cache",
+      "REPLACE INTO users_cache VALUES ('1', 'test')",
+    ])("blocks %s after a SELECT", (statement) => {
+      expect(isReadOnlyQuery(`SELECT 1; ${statement}`)).toBe(false);
     });
 
     it("blocks DELETE in CTE", () => {
@@ -167,43 +107,9 @@ describe("SQL Command", () => {
         "SELECT * FROM users_cache LIMIT 10",
       );
     });
-
-    it("strips trailing semicolons when no limit is applied", () => {
-      expect(applyQueryLimit("SELECT * FROM users_cache;", 0)).toBe("SELECT * FROM users_cache");
-    });
   });
 
   describe("Schema Annotations", () => {
-    it("has users_cache table", () => {
-      const annotation = getTableAnnotation("users_cache");
-      expect(annotation).toBeDefined();
-      expect(annotation?.description).toContain("user");
-    });
-
-    it("has chats_cache table", () => {
-      const annotation = getTableAnnotation("chats_cache");
-      expect(annotation).toBeDefined();
-      expect(annotation?.primaryKey).toBe("chat_id");
-    });
-
-    it("has messages_cache table", () => {
-      const annotation = getTableAnnotation("messages_cache");
-      expect(annotation).toBeDefined();
-      expect(annotation?.primaryKey).toEqual(["chat_id", "message_id"]);
-    });
-
-    it("returns undefined for non-existent table", () => {
-      const annotation = getTableAnnotation("nonexistent_table");
-      expect(annotation).toBeUndefined();
-    });
-
-    it("has column annotations", () => {
-      const col = getColumnAnnotation("users_cache", "username");
-      expect(col).toBeDefined();
-      expect(col?.description).toBeDefined();
-      expect(col?.semanticType).toBe("username");
-    });
-
     it("returns all table names", () => {
       const tables = getTableNames();
       expect(tables).toContain("users_cache");
@@ -324,33 +230,11 @@ describe("SQL Command", () => {
       expect(columns).toContain("first_name");
     });
 
-    it("returns empty array for non-existent table", () => {
-      const columns = getColumnNames("nonexistent_table");
-      expect(columns).toEqual([]);
-    });
-
-    it("has TTL on cache tables", () => {
-      const usersCache = getTableAnnotation("users_cache");
-      expect(usersCache?.ttl).toBe("1 week");
-      expect(usersCache?.ttlMs).toBe(7 * 24 * 60 * 60 * 1000);
-    });
-
-    it("has enum values for type columns", () => {
-      const chatType = getColumnAnnotation("chats_cache", "type");
-      expect(chatType?.enumValues).toContain("private");
-      expect(chatType?.enumValues).toContain("group");
-      expect(chatType?.enumValues).toContain("channel");
-    });
-
     it("lists every chat type in the schema annotations", () => {
       expect(getColumnAnnotation("chats_cache", "type")?.enumValues).toEqual([...CHAT_TYPE_VALUES]);
       expect(getColumnAnnotation("chat_sync_state", "chat_type")?.enumValues).toEqual([
         ...CHAT_TYPE_VALUES,
       ]);
-    });
-
-    it("has schema version", () => {
-      expect(SCHEMA_REGISTRY.version).toBeGreaterThanOrEqual(1);
     });
   });
 

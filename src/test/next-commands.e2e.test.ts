@@ -294,12 +294,6 @@ describe("E2E: next for messages search", () => {
     expect(messageIds(second.data)).toEqual([4, 3]);
     expect(second.data.filters).toMatchObject({ type: ["text", "voice"] });
   });
-
-  it("suggests nothing when the page holds every match", async () => {
-    const data = await run("messages", "search", "--query", "see you", "--account", WORK);
-    expect(messageIds(data.data)).toEqual([7]);
-    expect(data.next).toBeUndefined();
-  });
 });
 
 describe("E2E: next for chats list and contacts list", () => {

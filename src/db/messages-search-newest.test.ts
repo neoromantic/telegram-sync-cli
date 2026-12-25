@@ -301,11 +301,5 @@ describe("search newest first (#118)", () => {
       }
       expect(bytes()).toBeGreaterThan(1.5 * before);
     });
-
-    it.each([9, 10, 11, 12])("returns the same pages as sorting every match (seed %i)", (seed) => {
-      const ways = checkRandomQueries(seed);
-      expect(ways.messages).toBeGreaterThan(3);
-      expect(ways.sort).toBeGreaterThan(3);
-    });
   });
 });

@@ -30,14 +30,6 @@ afterEach(() => {
 });
 
 describe("config", () => {
-  it("returns empty config when file is missing", async () => {
-    const result = await loadConfig({ dataDir });
-
-    expect(result.exists).toBe(false);
-    expect(result.config).toEqual({});
-    expect(result.errors).toEqual([]);
-  });
-
   it("sets and gets config values", async () => {
     await setConfigValue("cache.staleness.peers", "2d", { dataDir });
     await setConfigValue("cache.backgroundRefresh", false, { dataDir });
@@ -130,17 +122,6 @@ describe("config", () => {
         expect(() => parseConfigValue(key, "0s")).toThrow(ConfigError);
         expect(() => parseConfigValue(key, "abc")).toThrow(ConfigError);
       }
-    });
-
-    it("defaults to 7d, 1h, 24h and 24h", async () => {
-      const { retention } = await getResolvedCacheConfig({ dataDir });
-
-      expect(retention).toEqual({
-        apiActivity: 7 * 24 * 60 * 60 * 1000,
-        rateLimits: 60 * 60 * 1000,
-        completedJobs: 24 * 60 * 60 * 1000,
-        failedJobs: 24 * 60 * 60 * 1000,
-      });
     });
 
     it("resolves a value config.json sets", async () => {

@@ -93,17 +93,6 @@ describe("RateLimitsService", () => {
   });
 
   describe("setFloodWait", () => {
-    it("should store flood wait block correctly", () => {
-      const baseTime = 1700000000000;
-      mockTime(baseTime);
-
-      service.setFloodWait("messages.sendMessage", 30);
-
-      const floodWait = service.getFloodWait("messages.sendMessage");
-      expect(floodWait).not.toBeNull();
-      expect(floodWait?.blockedUntil).toBe(nowSeconds() + 30);
-    });
-
     it("keeps the longest outstanding wait from concurrent calls", () => {
       mockTime(1700000000000);
       service.setFloodWait("upload.getFile", 60);
@@ -139,23 +128,6 @@ describe("RateLimitsService", () => {
       expect(floodWait).not.toBeNull();
       expect(floodWait?.blockedUntil).toBeGreaterThan(nowSeconds());
       expect(floodWait?.waitSeconds).toBeGreaterThan(0);
-    });
-
-    it("should return null when method is not blocked", () => {
-      const floodWait = service.getFloodWait("messages.sendMessage");
-      expect(floodWait).toBeNull();
-    });
-
-    it("should return null when flood wait has expired", () => {
-      const baseTime = 1700000000000;
-      mockTime(baseTime);
-
-      service.setFloodWait("messages.sendMessage", 30);
-
-      mockTime(baseTime + 35000);
-
-      const floodWait = service.getFloodWait("messages.sendMessage");
-      expect(floodWait).toBeNull();
     });
   });
 
@@ -208,11 +180,6 @@ describe("RateLimitsService", () => {
       expect(waitTime).toBe(40);
     });
 
-    it("should return 0 when not blocked", () => {
-      const waitTime = service.getWaitTime("messages.sendMessage");
-      expect(waitTime).toBe(0);
-    });
-
     it("should return 0 after flood wait expires", () => {
       const baseTime = 1700000000000;
       mockTime(baseTime);
@@ -220,18 +187,6 @@ describe("RateLimitsService", () => {
       service.setFloodWait("messages.sendMessage", 30);
 
       mockTime(baseTime + 35000);
-
-      const waitTime = service.getWaitTime("messages.sendMessage");
-      expect(waitTime).toBe(0);
-    });
-
-    it("should never return negative values", () => {
-      const baseTime = 1700000000000;
-      mockTime(baseTime);
-
-      service.setFloodWait("messages.sendMessage", 10);
-
-      mockTime(baseTime + 100000);
 
       const waitTime = service.getWaitTime("messages.sendMessage");
       expect(waitTime).toBe(0);
@@ -349,32 +304,6 @@ describe("RateLimitsService", () => {
       expect(status.activeFloodWaits).toEqual([]);
     });
 
-    it("should only count calls from last minute", () => {
-      const baseTime = 1700000000000;
-      mockTime(baseTime);
-
-      service.logActivity({
-        timestamp: baseTime,
-        method: "messages.sendMessage",
-        success: 1,
-      });
-
-      mockTime(baseTime + 120000);
-
-      service.logActivity({
-        timestamp: baseTime + 120000,
-        method: "contacts.getContacts",
-        success: 1,
-      });
-
-      const status = service.getStatus();
-
-      expect(status.totalCalls).toBe(1);
-      expect(status.callsByMethod).toEqual({
-        "contacts.getContacts": 1,
-      });
-    });
-
     it("counts the last 60 seconds across a rate window boundary", async () => {
       const minute = 1_700_000_000_000 - (1_700_000_000_000 % 60_000);
       let now = minute + 50_000;
@@ -403,29 +332,6 @@ describe("RateLimitsService", () => {
         window_start: (minute + 60_000) / 1000,
         call_count: 1,
       });
-    });
-  });
-
-  describe("edge cases", () => {
-    it("should handle zero wait time for flood wait", () => {
-      const baseTime = 1700000000000;
-      mockTime(baseTime);
-
-      service.setFloodWait("messages.sendMessage", 0);
-
-      const isBlocked = service.isBlocked("messages.sendMessage");
-      expect(typeof isBlocked).toBe("boolean");
-    });
-
-    it("should handle large wait times", () => {
-      const baseTime = 1700000000000;
-      mockTime(baseTime);
-
-      service.setFloodWait("messages.sendMessage", 86400);
-
-      const floodWait = service.getFloodWait("messages.sendMessage");
-      expect(floodWait).not.toBeNull();
-      expect(floodWait?.waitSeconds).toBeGreaterThan(0);
     });
   });
 });

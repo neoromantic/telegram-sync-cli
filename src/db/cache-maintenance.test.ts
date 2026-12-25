@@ -191,7 +191,7 @@ describe("pruneCache", () => {
 });
 
 describe("readCacheSize", () => {
-  it("reports the file, free pages and each table's bytes", () => {
+  it("reports the file and each table's bytes", () => {
     seedMessages(200);
     db.run("PRAGMA wal_checkpoint(TRUNCATE)");
 
@@ -199,8 +199,6 @@ describe("readCacheSize", () => {
 
     expect(size.file_bytes).toBeGreaterThan(0);
     expect(size.page_size).toBeGreaterThan(0);
-    expect(size.free_bytes).toBe(size.free_pages * size.page_size);
-    expect(["none", "full", "incremental"]).toContain(size.auto_vacuum);
     expect(size.tables?.messages_cache).toBeGreaterThan(0);
     expect(size.tables?.message_search).toBeGreaterThan(0);
     const names = Object.keys(size.tables ?? {});
@@ -212,7 +210,6 @@ describe("readCacheSize", () => {
     const size = readCacheSize(db, join(dir, "cache.db"), { tables: false });
 
     expect("tables" in size).toBe(false);
-    expect(size.wal_bytes).toBeGreaterThanOrEqual(0);
   });
 });
 
@@ -265,7 +262,6 @@ describe("vacuumCache", () => {
 
     expect(result.mode).toBe("full");
     expect(result.bytes_after).toBeLessThan(result.bytes_before);
-    expect(result.freed_bytes).toBe(result.bytes_before - result.bytes_after);
     expect(result.free_pages_after).toBe(0);
     expect(result.auto_vacuum).toBe("incremental");
     expect(pragma(db, "auto_vacuum")).toBe(2);

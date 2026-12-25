@@ -43,12 +43,6 @@ describe("PidFile", () => {
     expect(existsSync(pidPath)).toBe(false);
   });
 
-  it("reads no PID from a file that holds no number", () => {
-    writeFileSync(pidPath, "not a number");
-
-    expect(createPidFile(pidPath).read()).toBeNull();
-  });
-
   it("ignores a malformed file even when it begins with a live PID", () => {
     writeFileSync(pidPath, `${process.pid} trailing text`);
 

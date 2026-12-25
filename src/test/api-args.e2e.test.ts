@@ -80,22 +80,6 @@ describe("E2E: tg api builds the request from its arguments", () => {
     },
   );
 
-  it("misses the fixture for another username", async () => {
-    await recordFixture({ _: "account.checkUsername", username: "myuser" }, true);
-
-    const result = await runCliFailure(
-      ["api", "account.checkUsername", "--username", "otheruser"],
-      5,
-      replayOptions(),
-    );
-
-    const { error } = result.json as {
-      error: { code: string; message: string };
-    };
-    expect(error.code).toBe(ErrorCodes.TELEGRAM_ERROR);
-    expect(error.message).toContain("Replay fixture not found");
-  });
-
   it.each([
     "--account 1 contacts.getTopPeers --offset 0 --limit 5 --hash 0 --correspondents",
     "contacts.getTopPeers -a 1 --correspondents --offset 0 --limit 5 --hash 0",

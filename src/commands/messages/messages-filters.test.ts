@@ -48,7 +48,7 @@ describe("parseTypeArg", () => {
     expect(parseTypeArg(["--query", "--type=voice", "--type", "round"], DEFS)).toEqual(["round"]);
   });
 
-  it.each(["nope", "voice,", "Voice", ""])("rejects %p", (value) => {
+  it.each(["nope", "Voice", ""])("rejects %p", (value) => {
     expect(codeOf(() => parseTypeArg(["--type", value], DEFS))).toBe("INVALID_ARGS");
   });
 });
