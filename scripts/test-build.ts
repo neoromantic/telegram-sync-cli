@@ -30,7 +30,7 @@ if (existsSync(OUTPUT)) {
 
 try {
   console.log("Building for current platform...");
-  await $`bun build ./src/index.ts --compile --outfile ${OUTPUT}`;
+  await $`bun build ./src/index.ts --compile --bytecode --format=esm --outfile ${OUTPUT}`;
 
   if (!existsSync(OUTPUT)) {
     throw new Error("Build output not found");

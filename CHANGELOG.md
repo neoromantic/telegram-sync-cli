@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - An unknown column is the new `SQL_COLUMN_NOT_FOUND`, with a `suggestion` to list the table's
     columns with `tg sql print-schema`.
   - An incomplete query, an unclosed quote and an unknown function are `SQL_SYNTAX_ERROR`.
+- The standalone binaries (Homebrew, GitHub Releases) start faster: they now carry precompiled
+  bytecode, so a cached command such as `tg chats list` uses about a third of the CPU time it
+  did. Each binary is about 10 MB larger. The npm package is unchanged.
 
 ### Fixed
 

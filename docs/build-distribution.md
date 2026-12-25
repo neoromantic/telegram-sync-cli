@@ -63,7 +63,10 @@ bun i -g @goodit/telegram-sync-cli
 
 ## Notes
 
-- The compiled binary includes the Bun runtime and SQLite; size is 70–100 MB.
+- The compiled binary includes the Bun runtime and SQLite; size is 150–180 MB.
+- Every build passes `--bytecode --format=esm`: Bun stores the code already compiled, so a command
+  doesn't parse the whole bundle each time it starts. It adds about 10 MB to the binary and works
+  for cross-compiled targets too.
 - SQLite: on macOS both `bun run` and the compiled binary use the system libsqlite3, so its
   version follows the macOS version; Linux and Windows use the SQLite bundled with Bun. The
   contentless search index needs 3.43.0 or newer, and an older SQLite falls back to the

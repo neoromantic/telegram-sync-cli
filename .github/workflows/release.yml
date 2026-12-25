@@ -52,7 +52,7 @@ jobs:
       - run: bun run test:e2e
       - name: Build and run the Linux binary
         run: |
-          bun build ./src/index.ts --compile --minify --target=bun-linux-x64 --outfile "${RUNNER_TEMP}/tg"
+          bun build ./src/index.ts --compile --bytecode --format=esm --minify --target=bun-linux-x64 --outfile "${RUNNER_TEMP}/tg"
           test "$("${RUNNER_TEMP}/tg" --version)" = "${TAG#v}"
 
   # macOS, so the darwin binaries are built and signed where they run. Bun
