@@ -73,28 +73,37 @@ tg api messages.sendMessage --peer @myuser --json '{"message":"Hello"}'
 ### Argument Types
 
 `tg api` reads the method's arguments from mtcute's TL schema (`@mtcute/core/tl/api-schema.json`)
-and fixes up what a CLI can't write as a TL object:
+and types them before it sends the call, also inside objects and vectors:
 
-- A chat given as a string or number where the method takes an `InputPeer`, `InputUser` or
+- A chat given as a string or number where the schema takes an `InputPeer`, `InputUser` or
   `InputChannel` (`peer`, `offsetPeer`, `channel`, `userId`, `id` of `users.getFullUser`, also
   in a vector such as `id` of `users.getUsers`) resolves as `tg send --to` does (`me`,
   `@username`, `+phone`, a marked ID; [Peer Resolution](#peer-resolution)), cache first, and
   becomes the input type the method takes. A chat of the wrong kind, such as a group where the
   method takes a user, is `INVALID_ARGS`.
-- A `long` given as a number or a decimal string becomes the Long mtcute sends. Write a long
-  above 2^53 as a string (`--json '{"hash":"9007199254740993"}'`): JSON numbers lose precision.
-- A required `int` or `long` you leave out is 0 (`offsetId`, `offsetDate`, `addOffset`, `maxId`,
-  `minId`, `hash`, also `limit`), a required `randomId` is a random Long and a required
-  `offsetPeer` is `inputPeerEmpty`. Optional arguments stay out.
+- A `long` (`id`, `accessHash`, `hash`) is an integer, a decimal string or the
+  `{"low", "high"}` object `tg api` prints. Write a long above 2^53 as a string
+  (`--json '{"hash":"9007199254740993"}'`): JSON numbers lose precision there, so `tg api`
+  refuses them.
+- `bytes` (`fileReference`, `bytes` of `upload.saveFilePart`) are a base64 string with its
+  padding (`"AQID"`) or the `{"0": 1, "1": 2, "2": 3}` object `tg api` prints.
+- Any other TL object is an object with its type in `_` (`{"_":"inputPeerSelf"}`), and a vector
+  is an array.
+- A required `int` or `long` of the method you leave out is 0 (`offsetId`, `offsetDate`,
+  `addOffset`, `maxId`, `minId`, `hash`, also `limit`), a required `randomId` is a random Long
+  and a required `offsetPeer` is `inputPeerEmpty`. Optional arguments stay out, and nothing is
+  filled in inside an object.
 
-A full TL object (`{"_":"inputPeerSelf"}`) goes as given, and so does every argument of a method
-the schema doesn't know.
+A value of another type is `INVALID_ARGS` with the argument's path and the type it takes, and the
+call isn't sent: `Invalid argument location.fileReference: expected bytes: …`. The arguments of a
+method the schema doesn't know go as given.
 
 ```bash
 tg api messages.getHistory --peer me --limit 1
 tg api messages.getDialogs --limit 10
 tg api users.getFullUser --id @username
 tg api channels.getFullChannel --channel -1001234567890
+tg api upload.getFile --json '{"location":{"_":"inputDocumentFileLocation","id":"1234567890123456789","accessHash":"-987654321098765432","fileReference":"AQID","thumbSize":""},"offset":0,"limit":4096}'
 ```
 
 ## Convenience Commands
@@ -522,7 +531,7 @@ export const apiCommand = defineCommand({
         accountId: account.id,
       });
       const params = mergeArgs(args, args.json);
-      // Typed by the TL schema: chats resolved, longs as Long, zeros filled
+      // Typed by the TL schema: chats resolved, longs as Long, bytes from base64, zeros filled
       const request = await buildApiRequest(args.method, params, resolveChat);
       const result = await client.call(request);
       await closeClient(client);

@@ -755,8 +755,9 @@ tg api users.getFullUser --id me
 
 Where the method takes a chat (InputPeer, InputUser or InputChannel), pass it as `tg send --to`
 takes it: `me`, `@username`, `+phone` or a marked ID. Required numbers you leave out are 0
-(`offsetId`, `maxId`, `hash`…), and a required `randomId` is random. Details:
-[API design](api-design.md#argument-types).
+(`offsetId`, `maxId`, `hash`…), and a required `randomId` is random. Write `bytes` as base64 and
+integers above 2^53 as strings. A value of the wrong type is `INVALID_ARGS` with its path, such as
+`location.fileReference`. Details: [API design](api-design.md#argument-types).
 
 Read-only mode lets only `get…`, `search…`, `resolve…` and `check…` methods through, and an
 allowlist turns `tg api` off ([below](#read-only-mode-and-allowed-chats)).

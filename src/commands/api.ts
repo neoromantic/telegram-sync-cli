@@ -49,7 +49,8 @@ export const apiCommand = defineCommand({
     json: {
       type: "string",
       alias: "j",
-      description: "JSON string with method arguments",
+      description:
+        "JSON string with method arguments: bytes as base64, integers above 2^53 as strings",
     },
     account: {
       type: "string",
@@ -136,6 +137,7 @@ export const apiCommand = defineCommand({
       if (
         err instanceof InvalidPeerError ||
         err instanceof AmbiguousPeerError ||
+        err instanceof InvalidApiArgError ||
         err instanceof (await import("@mtcute/bun")).MtInvalidPeerTypeError
       ) {
         error(ErrorCodes.INVALID_ARGS, err.message, { method });
@@ -172,6 +174,7 @@ interface TlArgument {
 interface TlEntry {
   kind: "class" | "method";
   name: string;
+  type: string;
   arguments: TlArgument[];
 }
 
@@ -188,14 +191,57 @@ const PEER_INPUTS: Record<
   InputChannel: (utils, peer, identifier) => utils.toInputChannel(peer, identifier),
 };
 
+const TL_SCALARS: Record<string, { expected: string; parse: (value: unknown) => unknown }> = {
+  int: {
+    expected: "int: a 32-bit integer",
+    parse: (value) => toNumber(value, isInt32),
+  },
+  int53: {
+    expected: "int53: an integer up to 2^53",
+    parse: (value) => toNumber(value, Number.isSafeInteger),
+  },
+  long: {
+    expected: 'long: a 64-bit integer, as a string above 2^53, or {"low", "high"}',
+    parse: toTlLong,
+  },
+  double: {
+    expected: "double: a number",
+    parse: (value) => toNumber(value, Number.isFinite),
+  },
+  string: {
+    expected: "string: in --json, put it in quotes",
+    parse: (value) => (typeof value === "string" ? value : undefined),
+  },
+  bytes: {
+    expected: 'bytes: a base64 string or the {"0": 1, "1": 2} object tg api prints',
+    parse: toBytes,
+  },
+  int256: {
+    expected: "int256: 32 bytes as a base64 string",
+    parse: (value) => {
+      const bytes = toBytes(value);
+      return bytes?.length === 32 ? bytes : undefined;
+    },
+  },
+  Bool: { expected: "Bool: true or false", parse: toBoolean },
+  true: { expected: "Bool: true or false", parse: toBoolean },
+};
+
+class InvalidApiArgError extends Error {
+  constructor(path: string, expected: string) {
+    super(`Invalid argument ${path}: expected ${expected}`);
+  }
+}
+
 /**
- * The request for `method`, typed by mtcute's TL schema. A chat given as a
- * string or number where the method takes an InputPeer, InputUser or
- * InputChannel resolves the way `tg send --to` does; a long given as a
- * number or decimal string becomes a Long. A required int or long left out
- * is 0, a required randomId a random Long and a required offsetPeer
- * inputPeerEmpty. Objects go as given, and so does every argument of a
- * method the schema doesn't know.
+ * The request for `method`, typed by mtcute's TL schema at any depth. A chat
+ * given as a string or number where the schema takes an InputPeer, InputUser
+ * or InputChannel resolves the way `tg send --to` does; a long becomes a Long
+ * and bytes a Uint8Array, also from the form `tg api` prints them in. A value
+ * of another type throws InvalidApiArgError with its path. A required int or
+ * long of the method left out is 0, a required randomId a random Long and a
+ * required offsetPeer inputPeerEmpty. Every argument of a method the schema
+ * doesn't know goes as given.
  */
 export async function buildApiRequest(
   method: string,
@@ -204,37 +250,108 @@ export async function buildApiRequest(
 ) {
   const { default: schema } = await import("@mtcute/core/tl/api-schema.json");
   const utils = await import("@mtcute/bun/utils.js");
-  const entry = (schema.e as TlEntry[]).find((e) => e.kind === "method" && e.name === method);
-  const request: Record<string, unknown> = { _: method, ...params };
-  for (const arg of entry?.arguments ?? []) {
-    if (arg.type === "#") continue;
-    const key = arg.name.replace(/_(\w)/g, (_, c: string) => c.toUpperCase());
-    const value = request[key];
-    const { predicate, isVector } = arg.typeModifiers ?? {};
-    if (value !== undefined) {
-      request[key] =
-        isVector && Array.isArray(value)
-          ? await Promise.all(value.map((v) => toTlValue(utils, arg.type, v, resolve)))
-          : await toTlValue(utils, arg.type, value, resolve);
-    } else if (!predicate && !isVector) {
-      const zero = zeroValue(utils, arg);
-      if (zero !== undefined) request[key] = zero;
+  const entries = schema.e as TlEntry[];
+
+  async function toTlFields(entry: TlEntry, fields: Record<string, unknown>, prefix: string) {
+    const typed = { ...fields };
+    for (const arg of entry.arguments) {
+      const key = fieldName(arg);
+      const value = fields[key];
+      if (arg.type === "#" || value === undefined) continue;
+      const path = prefix + key;
+      if (!arg.typeModifiers?.isVector) {
+        typed[key] = await toTlValue(arg.type, value, path);
+      } else if (Array.isArray(value)) {
+        typed[key] = await Promise.all(
+          value.map((item, i) => toTlValue(arg.type, item, `${path}[${i}]`)),
+        );
+      } else {
+        throw new InvalidApiArgError(path, `an array of ${arg.type}`);
+      }
     }
+    return typed;
+  }
+
+  async function toTlValue(type: string, value: unknown, path: string) {
+    const scalar = TL_SCALARS[type];
+    if (scalar) {
+      const parsed = scalar.parse(value);
+      if (parsed === undefined) throw new InvalidApiArgError(path, scalar.expected);
+      return parsed;
+    }
+    const toInput = PEER_INPUTS[type];
+    if (toInput && (typeof value === "string" || typeof value === "number")) {
+      const text = String(value);
+      return toInput(utils, await resolve(text), text);
+    }
+    const entry =
+      isObject(value) &&
+      entries.find((e) => e.kind === "class" && e.type === type && e.name === value._);
+    if (!entry) {
+      const chat = toInput ? "a chat or " : "";
+      throw new InvalidApiArgError(path, `${type}: ${chat}an object with "_" of that type`);
+    }
+    return toTlFields(entry, value, `${path}.`);
+  }
+
+  const entry = entries.find((e) => e.kind === "method" && e.name === method);
+  const request: Record<string, unknown> = {
+    ...(entry ? await toTlFields(entry, params, "") : params),
+    _: method,
+  };
+  for (const arg of entry?.arguments ?? []) {
+    const { predicate, isVector } = arg.typeModifiers ?? {};
+    if (request[fieldName(arg)] !== undefined || predicate || isVector) continue;
+    const zero = zeroValue(utils, arg);
+    if (zero !== undefined) request[fieldName(arg)] = zero;
   }
   return request as unknown as tl.RpcMethod;
 }
 
-async function toTlValue(
-  utils: MtcuteUtils,
-  type: string,
-  value: unknown,
-  resolve: ResolveInputPeer,
-) {
-  if (typeof value !== "string" && typeof value !== "number") return value;
-  const text = String(value);
-  if (type === "long") return /^-?\d+$/.test(text) ? toLong(text) : value;
-  const toInput = PEER_INPUTS[type];
-  return toInput ? toInput(utils, await resolve(text), text) : value;
+function fieldName({ name }: TlArgument) {
+  return name.replace(/_(\w)/g, (_, c: string) => c.toUpperCase());
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isInt32(value: unknown) {
+  return Number.isInteger(value) && Number(value) === (Number(value) | 0);
+}
+
+function toNumber(value: unknown, fits: (value: unknown) => boolean) {
+  const number = typeof value === "string" && value.trim() ? Number(value) : value;
+  return fits(number) ? number : undefined;
+}
+
+function toTlLong(value: unknown) {
+  if (isObject(value)) {
+    return isInt32(value.low) && isInt32(value.high)
+      ? toLong(value as unknown as tl.Long)
+      : undefined;
+  }
+  const isInteger = typeof value === "string" ? /^-?\d+$/.test(value) : Number.isSafeInteger(value);
+  if (!isInteger) return undefined;
+  const integer = BigInt(value as string | number);
+  return BigInt.asIntN(64, integer) === integer ? toLong(integer) : undefined;
+}
+
+function toBytes(value: unknown) {
+  if (typeof value === "string") {
+    const bytes = Buffer.from(value, "base64");
+    return bytes.toString("base64") === value ? new Uint8Array(bytes) : undefined;
+  }
+  if (!isObject(value)) return undefined;
+  const isPrintedBytes = Object.entries(value).every(
+    ([key, byte], i) =>
+      key === String(i) && Number.isInteger(byte) && byte === (Number(byte) & 255),
+  );
+  return isPrintedBytes ? Uint8Array.from(Object.values(value) as number[]) : undefined;
+}
+
+function toBoolean(value: unknown) {
+  return typeof value === "boolean" ? value : undefined;
 }
 
 function zeroValue(utils: MtcuteUtils, { name, type }: TlArgument) {
