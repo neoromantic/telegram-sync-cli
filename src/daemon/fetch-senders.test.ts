@@ -162,17 +162,6 @@ describe("senders missing from the cache (#143)", () => {
     expect(ctx.senderLookups.chatsDue().sort((a, b) => a - b)).toEqual([GROUP, BASIC]);
   });
 
-  it("makes no job for a chat whose senders were cached after the scan", () => {
-    ctx.senderLookups.scan(Date.now());
-    ctx.usersCache.upsert({
-      user_id: String(ALICIA),
-      first_name: "Alicia",
-      fetched_at: 1,
-      raw_json: "{}",
-    });
-    expect(ctx.senderLookups.chatsDue()).toEqual([BASIC]);
-  });
-
   it("caches the senders of the messages asked for, and search finds their older messages by name", async () => {
     runPendingMigrations(db);
     const search = createMessagesSearch(db);

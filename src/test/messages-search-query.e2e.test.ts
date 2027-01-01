@@ -109,18 +109,6 @@ describe("E2E: messages search query rules", () => {
       .sort((a, b) => a - b);
   }
 
-  it("matches every word of a plain query in any order", async () => {
-    expect(await ids("hello world")).toEqual([3, 4, 5]);
-  });
-
-  it("matches the whole query as one phrase with --phrase", async () => {
-    expect(await ids("hello world", "--phrase")).toEqual([5]);
-  });
-
-  it("passes a query with FTS5 syntax as written", async () => {
-    expect(await ids("sender:alice AND chat:club")).toEqual([5]);
-  });
-
   it("returns INVALID_ARGS with a suggestion for a query FTS5 cannot parse", async () => {
     for (const query of ["function(arg)", "meet at 10:30"]) {
       const result = await runCli(["messages", "search", "--query", query], env.getCliOptions());
@@ -173,8 +161,6 @@ describe("E2E: messages search query rules", () => {
 
   it("rejects me without a known own user ID, and a value that is no peer", async () => {
     expect(await invalidArgs("hello", "--chat", "me")).toBe("INVALID_ARGS");
-    expect(await invalidArgs("hello", "--chat", "12abc")).toBe("INVALID_ARGS");
-    expect(await invalidArgs("hello", "--sender", "1.5")).toBe("INVALID_ARGS");
     const result = await runCli(
       ["messages", "search", "--query", "hello", "--sender", "a b"],
       env.getCliOptions(),

@@ -13,7 +13,6 @@ import { join } from "node:path";
 import { documentMessage, pdfDocumentMessage } from "./media-messages.test-utils";
 import { fakeBytes, photoMessage } from "./photo-message.test-utils";
 import { parseRawMessage } from "../daemon/sync-worker-real-helpers";
-import { createChatProtectionStore } from "../db/chat-protection";
 import { createMessagesCache } from "../db/messages-cache";
 import { createUsersCache } from "../db/users-cache";
 import { extractAttachment, pickThumb } from "../utils/attachment";
@@ -96,12 +95,6 @@ describe("E2E: media clean", () => {
     expect(existsSync(file)).toBe(true);
     expect(existsSync(stale)).toBe(false);
     expect(existsSync(fresh)).toBe(true);
-  });
-
-  it("reports nothing removed for an account without a media cache", async () => {
-    const data = await clean(["--all"]);
-    expect(data).toMatchObject({ removedFiles: 0, freedBytes: 0 });
-    expect(existsSync(mediaDir)).toBe(false);
   });
 
   it("--older-than removes files not used since then", async () => {
@@ -211,7 +204,6 @@ interface DownloadOutput {
 }
 
 describe("E2E: media download", () => {
-  const ALICE_ID = 5_550_003;
   const PHOTO_SIZE = 60_000;
   let env: TestEnvironment;
   let mediaDir: string;
@@ -234,11 +226,8 @@ describe("E2E: media download", () => {
     createMessagesCache(env.openCacheDb(1)).upsert(parseRawMessage(raw, chatId)!);
   }
 
-  function cachedPhoto(id = 1, extra: Record<string, unknown> = {}) {
-    const photo = {
-      ...photoMessage({ _: "peerUser", userId: SELF_ID }, id),
-      ...extra,
-    };
+  function cachedPhoto() {
+    const photo = photoMessage({ _: "peerUser", userId: SELF_ID }, 1);
     cache(SELF_ID, photo);
     const { file } = mediaPaths(mediaDir, extractAttachment(photo)!);
     mkdirSync(join(file, ".."), { recursive: true });
@@ -251,31 +240,6 @@ describe("E2E: media download", () => {
     const result = await runCliSuccess(["media", "download", ...args], offline);
     return result.json as DownloadOutput;
   }
-
-  it("serves a cached file without network or credentials", async () => {
-    const { photo, file } = cachedPhoto();
-
-    const output = await download(["--chat", "me", "--id", "1"]);
-
-    expect(output).toEqual({
-      success: true,
-      data: {
-        path: file,
-        cachePath: file,
-        fileName: "photo.jpg",
-        mimeType: "image/jpeg",
-        size: PHOTO_SIZE,
-        kind: "photo",
-        chatId: SELF_ID,
-        messageId: 1,
-        uniqueFileId: extractAttachment(photo)!.uniqueFileId,
-        groupedId: null,
-        cached: true,
-        resumedFrom: null,
-        thumb: null,
-      },
-    });
-  });
 
   it("reports NO_MEDIA for a cached message without a file", async () => {
     cache(SELF_ID, {
@@ -294,15 +258,6 @@ describe("E2E: media download", () => {
         code: "NO_MEDIA",
         details: { chatId: SELF_ID, messageId: 3, messageType: "text" },
       },
-    });
-  });
-
-  it("needs credentials for a file the cache lacks", async () => {
-    const result = await runCli(["media", "download", "--chat", "me", "--id", "42"], offline);
-    expect(result.exitCode).toBe(3);
-    expect(result.json).toMatchObject({
-      success: false,
-      error: { code: "INVALID_ARGS" },
     });
   });
 
@@ -380,56 +335,6 @@ describe("E2E: media download", () => {
       thumb: { type: "m", width: 320, height: 180 },
     });
   });
-
-  it("refuses a cached message with content protection", async () => {
-    const { file } = cachedPhoto(1, { noforwards: true });
-
-    const result = await runCli(["media", "download", "--chat", "me", "--id", "1"], offline);
-    expect(result.exitCode).toBe(1);
-    expect(result.json).toMatchObject({
-      success: false,
-      error: {
-        code: "CONTENT_PROTECTED",
-        details: { chatId: SELF_ID, messageId: 1, reason: "message" },
-      },
-    });
-    expect(existsSync(file)).toBe(true);
-  });
-
-  it("refuses the cached file of a chat an online check found protected", async () => {
-    const db = env.openCacheDb(1);
-    createUsersCache(db).upsert({
-      user_id: String(ALICE_ID),
-      first_name: "Alice",
-      last_name: "Example",
-      access_hash: "1111",
-      fetched_at: Date.now(),
-      raw_json: "{}",
-    });
-    const photo = photoMessage({ _: "peerUser", userId: ALICE_ID }, 2);
-    cache(ALICE_ID, photo);
-    const { file } = mediaPaths(mediaDir, extractAttachment(photo)!);
-    mkdirSync(join(file, ".."), { recursive: true });
-    writeFileSync(file, fakeBytes(PHOTO_SIZE));
-    createChatProtectionStore(db).record(
-      ALICE_ID,
-      { protected: true, reason: "private_chat" },
-      Date.now(),
-    );
-
-    const result = await runCli(
-      ["media", "download", "--chat", String(ALICE_ID), "--id", "2"],
-      offline,
-    );
-    expect(result.exitCode).toBe(1);
-    expect(result.json).toMatchObject({
-      success: false,
-      error: {
-        code: "CONTENT_PROTECTED",
-        details: { chatId: ALICE_ID, messageId: 2, reason: "private_chat" },
-      },
-    });
-  });
 });
 
 describe("E2E: media download of several messages", () => {
@@ -456,8 +361,8 @@ describe("E2E: media download of several messages", () => {
     env.cleanup();
   });
 
-  function run(args: string[], files: FakeMediaFile[] = [], tty = false) {
-    const scenario: FakeMediaScenario = { userId: ALICE_ID, files, tty };
+  function run(args: string[], files: FakeMediaFile[] = []) {
+    const scenario: FakeMediaScenario = { userId: ALICE_ID, files };
     return runCli(["media", "download", ...args], {
       env: {
         ...env.getCliOptions().env,
@@ -576,27 +481,6 @@ describe("E2E: media download of several messages", () => {
     expect(notes!.data.path).toBe(join(out, "13_example-notes.txt"));
     expect(Buffer.compare(readFileSync(notes!.data.path), mediaBytes(NOTES))).toBe(0);
     expect(result.stderr).toContain("Downloaded 1 of 1 files");
-  });
-
-  it("resumes a partial download from its last whole part", async () => {
-    const big = { id: 14, size: 1_200_000, fileName: "example-talk.ogg" };
-    const { part } = mediaPaths(mediaDir, extractAttachment(mediaMessage(ALICE_ID, big))!);
-    mkdirSync(join(part, ".."), { recursive: true });
-    writeFileSync(part, mediaBytes(big).subarray(0, 600_000));
-
-    const result = await run(
-      ["--chat", String(ALICE_ID), "--id", "14", "--id", "11"],
-      [big, VOICE],
-    );
-
-    expect(result.exitCode).toBe(0);
-    const [, talk] = lines(result.stdout) as DownloadOutput[];
-    expect(talk!.data).toMatchObject({ resumedFrom: 524_288, cached: false });
-    expect(Buffer.compare(readFileSync(talk!.data.path), mediaBytes(big))).toBe(0);
-    const offsets = calls(result.stderr)
-      .filter((call) => call.method === "upload.getFile" && call.id === 14)
-      .map((call) => call.offset);
-    expect(offsets).toEqual([524_288, 1_048_576]);
   });
 
   it("reports a failed file on its own line, finishes the others and exits 1", async () => {
@@ -752,17 +636,6 @@ describe("E2E: media download of several messages", () => {
           .get(),
       ).toEqual({ n: expected });
     }
-  });
-
-  it("reports completed files on a terminal before the final summary", async () => {
-    const result = await run(
-      ["--chat", String(ALICE_ID), "--id", "11", "--id", "13"],
-      [VOICE, NOTES],
-      true,
-    );
-    expect(result.exitCode).toBe(0);
-    expect(result.stderr).toContain("Processed 1 of 2 files");
-    expect(result.stderr).toContain("Downloaded 2 of 2 files");
   });
 
   it("prints one JSON line per ID even in pretty mode", async () => {

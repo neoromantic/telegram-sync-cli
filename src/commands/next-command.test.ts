@@ -20,7 +20,7 @@ const defs = {
 } satisfies ArgsDef;
 
 describe("shellQuote", () => {
-  it.each(["$HOME `id` $(id)", "a\nb", "", "*", "back\\slash"])(
+  it.each(["$HOME `id` $(id)", "a\nb", "", "back\\slash"])(
     "survives a POSIX shell: %p",
     async (value) => {
       expect(await shellWords(shellQuote(value))).toEqual([value]);

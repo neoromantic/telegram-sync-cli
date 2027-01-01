@@ -20,7 +20,8 @@ import {
 } from "../utils/telegram-rate-limits";
 import { checkedChat } from "./access";
 import { AmbiguousPeerError, createDmLookup, resolvePeer } from "./send/peer-resolver";
-import { sendFile, sentAttachment } from "./send/send-file";
+import { readRichFormat, type RichFormat, richErrorHints, richMessage } from "./send/rich-message";
+import { parseHtmlCaption, sendFile, sentAttachment } from "./send/send-file";
 import { cacheSentMessage, resolveSelfId } from "./send/sent-message-cache";
 
 function extractMessageInfo(result: tl.TypeUpdates) {
@@ -52,16 +53,6 @@ function extractMessageInfo(result: tl.TypeUpdates) {
 
   return { messageId: null, timestamp: null };
 }
-
-const richErrorHints: Record<string, string> = {
-  RICH_MESSAGE_UNSUPPORTED:
-    "Rich sending is unavailable for this account or chat. Omit the formatting flag to send plain text.",
-  RICH_MESSAGE_EMPTY: "Add visible content to the rich message.",
-  RICH_MESSAGE_TEXT_TOO_LONG: "Shorten the rich message text to 32768 characters or fewer.",
-  RICH_MESSAGE_BLOCKS_TOO_MANY: "Use at most 500 blocks.",
-  RICH_MESSAGE_MEDIA_TOO_MANY: "Use at most 50 media attachments.",
-  RICH_MESSAGE_TABLE_COLS_TOO_MANY: "Use at most 20 table columns.",
-};
 
 async function handleSendError(recipient: string, err: unknown, rich: boolean) {
   const mtcute = await import("@mtcute/bun");
@@ -95,16 +86,6 @@ async function handleSendError(recipient: string, err: unknown, rich: boolean) {
   error(ErrorCodes.TELEGRAM_ERROR, `Failed to send message: ${message}`);
 }
 
-type RichFormat = "markdown" | "html";
-
-function richMessage(text: string, format: RichFormat) {
-  const result: tl.TypeInputRichMessage =
-    format === "markdown"
-      ? { _: "inputRichMessageMarkdown", markdown: text }
-      : { _: "inputRichMessageHTML", html: text };
-  return result;
-}
-
 function sendMessageRequest(
   peer: tl.TypeInputPeer,
   text: string,
@@ -134,7 +115,24 @@ function sendMessageRequest(
 
 type SendContent =
   | { file: null; text: string; format: RichFormat | null }
-  | { file: string; caption: string; forceDocument: boolean };
+  | { file: string; caption: string; format: "html" | null; forceDocument: boolean };
+
+async function formattedCaption(source: string) {
+  const caption = await parseHtmlCaption(source);
+  if (!caption) {
+    error(
+      ErrorCodes.INVALID_ARGS,
+      "The caption's HTML is cut off: finish every tag, quote and comment, and write < as &lt;",
+    );
+  }
+  if (caption.entities.some((entity) => entity._ === "messageEntityMentionName")) {
+    error(
+      ErrorCodes.INVALID_ARGS,
+      "A caption can't mention a user by ID: link https://t.me/<username> instead",
+    );
+  }
+  return caption;
+}
 
 function checkSendableFile(path: string) {
   let size: number;
@@ -164,10 +162,7 @@ function readSendContent(
   },
   rawArgs: string[],
 ) {
-  if (args.markdown && args.html) {
-    error(ErrorCodes.INVALID_ARGS, "Use --markdown or --html, not both");
-  }
-  const format = args.markdown ? "markdown" : args.html ? "html" : null;
+  const format = readRichFormat(args);
 
   const files = flagValues(rawArgs, "file", sendArgs);
   if (files.length > 1) {
@@ -194,8 +189,11 @@ function readSendContent(
     return result;
   }
 
-  if (format) {
-    error(ErrorCodes.INVALID_ARGS, `--${format} formats --message: a caption is plain text`);
+  if (format === "markdown") {
+    error(ErrorCodes.INVALID_ARGS, "--markdown formats --message: format a caption with --html");
+  }
+  if (format && args.caption === undefined) {
+    error(ErrorCodes.INVALID_ARGS, "--html with --file formats --caption");
   }
 
   if (args.message !== undefined) {
@@ -205,6 +203,7 @@ function readSendContent(
   const result: SendContent = {
     file,
     caption: args.caption ?? "",
+    format,
     forceDocument: args["force-document"] ?? false,
   };
   return result;
@@ -225,16 +224,16 @@ const sendArgs = {
   file: {
     type: "string",
     description:
-      "Send this file: a photo for JPEG/PNG/WebP images up to 10 MB, otherwise a document. One per message",
+      "Send this file: a photo for JPEG/PNG/WebP images up to 10 MB, a video for MP4/MOV, otherwise a document. One per message",
   },
   caption: {
     type: "string",
-    description: "Text sent with --file",
+    description: "Text sent with --file; --html formats it (bold, italic, links, code)",
   },
   "force-document": {
     type: "boolean",
     default: false,
-    description: "Send an image as a file (document), not as a photo",
+    description: "Send an image or a video as a file (document), not as a photo or a video",
   },
   markdown: {
     type: "boolean",
@@ -245,7 +244,7 @@ const sendArgs = {
   html: {
     type: "boolean",
     default: false,
-    description: "Send --message as a rich message written in HTML",
+    description: "Send --message as a rich message written in HTML, or format --caption",
   },
   account: {
     type: "string",
@@ -282,6 +281,8 @@ export const sendCommand = defineCommand({
     const replyTo = args["reply-to"] ? Number.parseInt(args["reply-to"], 10) : undefined;
 
     const content: SendContent = data ?? readSendContent(args, rawArgs ?? []);
+    const caption =
+      content.file !== null && content.format ? await formattedCaption(content.caption) : null;
 
     const { account, db: cacheDb } = openAccountCache(args.account);
     const accountId = account.id;
@@ -302,7 +303,7 @@ export const sendCommand = defineCommand({
           freshUsername: true,
         }));
 
-      const text = content.file === null ? content.text : content.caption;
+      const text = content.file === null ? content.text : (caption?.text ?? content.caption);
       let result: tl.TypeUpdates;
       let fileOutput = {};
       if (content.file === null) {
@@ -316,7 +317,8 @@ export const sendCommand = defineCommand({
         const sent = await sendFile(client, {
           peer: inputPeer,
           path: content.file,
-          caption: content.caption,
+          caption: text,
+          entities: caption?.entities,
           silent,
           replyTo,
           forceDocument: content.forceDocument,
@@ -354,7 +356,7 @@ export const sendCommand = defineCommand({
         timestamp: timestamp ? timestamp * 1000 : Date.now(),
         replyTo: replyTo ?? null,
         silent,
-        format: content.file === null ? content.format : null,
+        format: content.format,
         ...fileOutput,
       });
     } catch (err) {

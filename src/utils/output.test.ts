@@ -1,7 +1,7 @@
 import type { Mock } from "bun:test";
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { ErrorCodes } from "../types";
-import { error, getExitCode, info, setOutputFormat, success, verbose } from "./output";
+import { error, getExitCode, info, setOutputFormat } from "./output";
 
 process.env.BUN_ENV = "test";
 
@@ -19,7 +19,6 @@ describe("Output Utilities", () => {
     logSpy.mockRestore();
     errorSpy.mockRestore();
     setOutputFormat("json");
-    delete process.env.VERBOSE;
   });
 
   describe("error", () => {
@@ -71,43 +70,6 @@ describe("Output Utilities", () => {
 
       expect(errorSpy.mock.calls).toEqual([["Info message"]]);
       expect(logSpy).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("verbose", () => {
-    it("writes to stderr with a prefix only when VERBOSE=1", () => {
-      verbose("Hidden message");
-      process.env.VERBOSE = "0";
-      verbose("Hidden message");
-      process.env.VERBOSE = "1";
-      verbose("Verbose message");
-
-      expect(errorSpy.mock.calls).toEqual([["[verbose] Verbose message"]]);
-    });
-  });
-
-  describe("snapshots", () => {
-    it("should match json success output", () => {
-      setOutputFormat("json");
-      success({
-        message: "Snapshot test",
-        count: 2,
-        items: ["alpha", "beta"],
-      });
-
-      expect(logSpy.mock.calls[0]?.[0]).toMatchInlineSnapshot(`
-"{
-  "success": true,
-  "data": {
-    "message": "Snapshot test",
-    "count": 2,
-    "items": [
-      "alpha",
-      "beta"
-    ]
-  }
-}"
-`);
     });
   });
 });

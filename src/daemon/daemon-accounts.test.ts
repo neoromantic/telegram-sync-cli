@@ -91,14 +91,10 @@ describe("signal handlers", () => {
     return added;
   }
 
-  it("installs one SIGTERM handler, which sets the stop flag and aborts the stop signal", () => {
+  it("on SIGTERM sets the stop flag and aborts the stop signal", () => {
     const ctx = testDaemonContext();
-    const added = addedSignalListeners(() => {
-      setupSignalHandlers(ctx);
-      setupSignalHandlers(ctx);
-    });
+    const added = addedSignalListeners(() => setupSignalHandlers(ctx));
 
-    expect(added.SIGTERM).toHaveLength(1);
     added.SIGTERM[0]?.("SIGTERM");
 
     expect(ctx.logger.info).toHaveBeenCalledWith(

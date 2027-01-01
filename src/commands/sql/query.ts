@@ -90,7 +90,17 @@ function formatSqlError(message: string, query: string): never {
     );
   }
 
-  if (message.includes("syntax error") || message.includes('near "')) {
+  const column = message.match(/no such column: (.+)/)?.[1];
+  if (column) {
+    error(
+      ErrorCodes.SQL_COLUMN_NOT_FOUND,
+      `Column '${column}' not found.`,
+      { query },
+      "List a table's columns with tg sql print-schema --table=<table>",
+    );
+  }
+
+  if (/syntax error|near "|incomplete input|unrecognized token|no such function/.test(message)) {
     error(ErrorCodes.SQL_SYNTAX_ERROR, message, { query });
   }
 
@@ -170,6 +180,7 @@ export const sqlQueryCommand = defineCommand({
     }
 
     try {
+      db.query(query!);
       const finalQuery = applyQueryLimit(query!, limit);
       const rows = db.query(finalQuery).all() as Record<string, unknown>[];
       const columns = rows.length > 0 ? Object.keys(rows[0]!) : [];

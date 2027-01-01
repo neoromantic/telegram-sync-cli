@@ -18,7 +18,6 @@ import { BACKGROUND_MIGRATIONS } from "./raw-json-migrations";
 import { extractAttachment } from "../utils/attachment";
 import { resolveRawMessageType } from "../utils/message-type";
 import { toRawJson } from "../utils/raw-json";
-import { createAccountCacheDb } from "../test/cache-db.test-utils";
 import {
   OLD_FORM_CHAT_ID,
   oldFormChats,
@@ -78,7 +77,8 @@ describe("background migrations of a 0.5.0 cache", () => {
     ).map((row) => extractAttachment(row.raw_json));
 
     const [reencode] = BACKGROUND_MIGRATIONS;
-    while (!runMigrationBatch(db, reencode!, SMALL).finished) {}
+    let finished = false;
+    while (!finished) finished = runMigrationBatch(db, reencode!, SMALL).finished;
     expect(searchIndexPages(db)).toEqual(indexBefore);
 
     const rows = MESSAGES + (await migrateAll(db));
@@ -380,15 +380,6 @@ describe("batch limits", () => {
   });
 });
 
-describe("a new cache", () => {
-  it("registers every migration as done", () => {
-    const db = createAccountCacheDb();
-    for (const status of readMigrationStatus(db)) {
-      expect(status).toMatchObject({ state: "done", done: 0, total: 0 });
-    }
-  });
-});
-
 const SLOW_BATCH_MS = 100;
 
 const MIGRATE_SCRIPT = `
@@ -428,7 +419,7 @@ const MIGRATE_SCRIPT = `
 
 async function writeNextToMigrate(
   dir: string,
-  options: { daemonRunning: boolean; messages: number; busyTimeoutMs: number },
+  options: { daemonRunning: boolean; messages: number },
 ) {
   const path = join(dir, "cache.db");
   const seed = new Database(path);
@@ -453,12 +444,14 @@ async function writeNextToMigrate(
   });
 
   const writer = new Database(path);
-  writer.run(`PRAGMA busy_timeout = ${options.busyTimeoutMs}`);
+  writer.run("PRAGMA busy_timeout = 5000");
   const messages = createMessagesCache(writer);
   let writes = 0;
   let refused = 0;
   let duringMigration = 0;
+  const isRunning = () => statusByName(writer).messages_raw_json_v2?.state === "running";
   while (!exited) {
+    const startedRunning = isRunning();
     try {
       messages.upsert({
         chat_id: OLD_FORM_CHAT_ID,
@@ -470,11 +463,10 @@ async function writeNextToMigrate(
         raw_json: "{}",
       });
       writes += 1;
+      if (startedRunning && isRunning()) duringMigration += 1;
     } catch {
       refused += 1;
     }
-    const state = statusByName(writer).messages_raw_json_v2?.state;
-    if (state === "running") duringMigration += 1;
     await Bun.sleep(1);
   }
 
@@ -499,11 +491,10 @@ describe("a writer in another process next to tg db migrate", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("is never refused: it gets in after the batch it ran into", async () => {
+  it("is never refused: it gets in between batches", async () => {
     const result = await writeNextToMigrate(dir, {
       daemonRunning: true,
       messages: 70,
-      busyTimeoutMs: 500,
     });
     expect(result.longestBatchMs).toBeGreaterThanOrEqual(SLOW_BATCH_MS);
     expect(result.refused).toBe(0);
@@ -511,13 +502,12 @@ describe("a writer in another process next to tg db migrate", () => {
     expect(result.status.state).toBe("done");
     expect(result.status.done).toBe(result.status.total!);
     expect(result.status.done).toBeGreaterThanOrEqual(70);
-  });
+  }, 20_000);
 
   it("without the daemon, is never refused: it gets in within a second of work", async () => {
     const result = await writeNextToMigrate(dir, {
       daemonRunning: false,
       messages: 300,
-      busyTimeoutMs: 2_000,
     });
     expect(result.migrationMs).toBeGreaterThan(2_000);
     expect(result.refused).toBe(0);

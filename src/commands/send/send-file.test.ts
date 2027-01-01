@@ -7,7 +7,7 @@ import type { uploadFile } from "@mtcute/bun/methods.js";
 
 import {
   chooseSendKind,
-  fileMimeType,
+  parseHtmlCaption,
   PHOTO_MAX_BYTES,
   sendFile,
   sentAttachment,
@@ -15,8 +15,9 @@ import {
 import { extractAttachment } from "../../utils/attachment";
 import { toLong } from "../../utils/long";
 import { MEDIA_FLOOD_SLEEP_MS } from "../../utils/telegram-transfer";
-import { pdfDocumentMessage } from "../../test/media-messages.test-utils";
+import { pdfDocumentMessage, videoMessage } from "../../test/media-messages.test-utils";
 import { fakeBytes, photoMessage } from "../../test/photo-message.test-utils";
+import { fakeMp4 } from "../../test/video-file.test-utils";
 
 const SELF_ID = 5_550_001;
 const SELF = { _: "peerUser" as const, userId: SELF_ID };
@@ -119,19 +120,6 @@ describe("chooseSendKind", () => {
   });
 });
 
-describe("fileMimeType", () => {
-  it("reads the type from the extension, without parameters", () => {
-    expect(fileMimeType("holiday.JPG")).toBe("image/jpeg");
-    expect(fileMimeType("notes.txt")).toBe("text/plain");
-    expect(fileMimeType("report.pdf")).toBe("application/pdf");
-  });
-
-  it("falls back to application/octet-stream", () => {
-    expect(fileMimeType("README")).toBe("application/octet-stream");
-    expect(fileMimeType("data.unknownext")).toBe("application/octet-stream");
-  });
-});
-
 describe("sendFile", () => {
   let root: string;
 
@@ -143,11 +131,11 @@ describe("sendFile", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  function place(name: string, size: number) {
+  function place(name: string, content: number | Uint8Array) {
     const dir = join(root, "nested", "dir");
     mkdirSync(dir, { recursive: true });
     const path = join(dir, name);
-    writeFileSync(path, fakeBytes(size, 5));
+    writeFileSync(path, typeof content === "number" ? fakeBytes(content, 5) : content);
     return path;
   }
 
@@ -225,6 +213,7 @@ describe("sendFile", () => {
     expect(sent.kind).toBe("document");
     const request = sendMediaRequest(call);
     expect(request.replyTo).toBeUndefined();
+    expect(request.entities).toBeUndefined();
     expect(request.media).toEqual({
       _: "inputMediaUploadedDocument",
       file: {
@@ -238,6 +227,134 @@ describe("sendFile", () => {
       attributes: [{ _: "documentAttributeFilename", fileName: "example-report.pdf" }],
       forceFile: true,
     });
+  });
+
+  it("sends a caption written in HTML as plain text with its formatting", async () => {
+    const caption = await parseHtmlCaption(
+      '<b>Launch</b> day\n\nRead <a href="https://example.com/post">the post</a> &amp; reply',
+    );
+    expect(caption).toEqual({
+      text: "Launch day\n\nRead the post & reply",
+      entities: [
+        { _: "messageEntityBold", offset: 0, length: 6 },
+        { _: "messageEntityTextUrl", offset: 17, length: 8, url: "https://example.com/post" },
+      ],
+    });
+    const { client, call } = fakeClient(sentUpdates(pdfDocumentMessage(SELF, 46)));
+    const { upload } = fakeUpload();
+
+    await sendFile(
+      client,
+      {
+        peer: { _: "inputPeerSelf" },
+        path: place("example-report.pdf", 1_500),
+        caption: caption!.text,
+        entities: caption!.entities,
+        silent: false,
+        forceDocument: false,
+      },
+      { upload },
+    );
+
+    expect(sendMediaRequest(call)).toMatchObject({
+      message: caption!.text,
+      entities: caption!.entities,
+    });
+  });
+
+  const wholeCaptions: [string, string, string, tl.TypeMessageEntity[]][] = [
+    ["an ampersand", "AT&T", "AT&T", []],
+    ["a final entity", "Q3 &amp; Q4 &lt;3", "Q3 & Q4 <3", []],
+    ["indents and outer line breaks", "\na\n  b\n  c\n", "\na\n  b\n  c\n", []],
+    [
+      "a tag left open",
+      "🚀 <b>open",
+      "🚀 open",
+      [{ _: "messageEntityBold", offset: 3, length: 4 }],
+    ],
+    ["an empty tag", "a<b></b>", "a", []],
+    ["a tag Telegram has no formatting for", "<h1>Q3</h1> up", "Q3 up", []],
+  ];
+  it.each(wholeCaptions)(
+    "keeps all the text of an HTML caption with %s",
+    async (_, source, text, entities) => {
+      expect(await parseHtmlCaption(source)).toEqual({ text, entities });
+    },
+  );
+
+  it.each(["a <b", '<a href="https://example.com>post</a>', "a <!-- b", "a</emoji> b"])(
+    "refuses the cut off HTML caption %s",
+    async (source) => {
+      expect(await parseHtmlCaption(source)).toBeNull();
+    },
+  );
+
+  async function sendVideoFile(bytes: Uint8Array, forceDocument: boolean, name = "launch.mp4") {
+    const { client, call } = fakeClient(sentUpdates(videoMessage(SELF, 44)));
+    const { upload } = fakeUpload();
+    const sent = await sendFile(
+      client,
+      {
+        peer: { _: "inputPeerSelf" },
+        path: place(name, bytes),
+        caption: "",
+        silent: false,
+        forceDocument,
+      },
+      { upload },
+    );
+    return { kind: sent.kind, media: sendMediaRequest(call).media };
+  }
+
+  const launch = fakeMp4({ duration: 13.1, width: 1920, height: 1080 });
+  const launchAsFile = {
+    _: "inputMediaUploadedDocument",
+    mimeType: "video/mp4",
+    attributes: [{ _: "documentAttributeFilename", fileName: "launch.mp4" }],
+    forceFile: true,
+  };
+
+  it("sends an MP4 as a video with its duration and frame size", async () => {
+    const { kind, media } = await sendVideoFile(launch, false);
+
+    expect(kind).toBe("video");
+    expect(media).toMatchObject({
+      _: "inputMediaUploadedDocument",
+      mimeType: "video/mp4",
+      attributes: [
+        {
+          _: "documentAttributeVideo",
+          duration: 13.1,
+          w: 1920,
+          h: 1080,
+          supportsStreaming: true,
+        },
+        { _: "documentAttributeFilename", fileName: "launch.mp4" },
+      ],
+      forceFile: false,
+      nosoundVideo: true,
+    });
+  });
+
+  it("sends a video as a document when asked", async () => {
+    const { kind, media } = await sendVideoFile(launch, true);
+
+    expect(kind).toBe("document");
+    expect(media).toMatchObject(launchAsFile);
+  });
+
+  it("sends a video file whose track it cannot read as a document", async () => {
+    const { kind, media } = await sendVideoFile(fakeBytes(900, 3), false);
+
+    expect(kind).toBe("document");
+    expect(media).toMatchObject(launchAsFile);
+  });
+
+  it("sends a video that is neither MP4 nor MOV as a document", async () => {
+    const { kind, media } = await sendVideoFile(launch, false, "launch.3gp");
+
+    expect(kind).toBe("document");
+    expect(media).toMatchObject({ mimeType: "video/3gpp", forceFile: true });
   });
 });
 

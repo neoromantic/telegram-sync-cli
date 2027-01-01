@@ -145,6 +145,9 @@ describe("E2E: read-only mode and allowedChats", () => {
         expect.arrayContaining([
           "send",
           "messages read",
+          "messages edit",
+          "messages delete",
+          "messages forward",
           "messages pin",
           "messages unpin",
           "auth logout",
@@ -213,6 +216,9 @@ describe("E2E: read-only mode and allowedChats", () => {
           "messages watch",
           "messages unread",
           "messages read",
+          "messages edit",
+          "messages delete",
+          "messages forward",
           "messages pin",
           "messages unpin",
           "media download",
@@ -236,6 +242,22 @@ describe("E2E: read-only mode and allowedChats", () => {
         expect(exitCode).toBe(1);
       });
     }
+
+    it("tg messages forward needs both chats in the list", async () => {
+      for (const [from, to] of [
+        ["@teamchat", String(CLUB_ID)],
+        [String(CLUB_ID), "me"],
+      ] as const) {
+        const result = await runCli(
+          ["messages", "forward", "--from", from, "--to", to, "--id", "1"],
+          { ...options(ALLOWED), entry: FAKE_CLIENT_CLI },
+        );
+        expect((result.json as ErrorJson).error).toMatchObject({
+          code: "CHAT_NOT_ALLOWED",
+          details: { chat: String(CLUB_ID), id: CLUB_ID },
+        });
+      }
+    });
 
     it("takes @username and its marked ID as one chat, and me as the own ID", async () => {
       for (const id of ["@teamchat", String(TEAM_ID)]) {

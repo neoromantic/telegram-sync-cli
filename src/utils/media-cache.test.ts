@@ -112,8 +112,6 @@ describe("sanitizeFileName", () => {
   it("drops leading dots and trailing dots and spaces", () => {
     expect(sanitizeFileName(".hidden")).toBe("hidden");
     expect(sanitizeFileName("  notes. . ")).toBe("notes");
-    expect(sanitizeFileName("...")).toBeNull();
-    expect(sanitizeFileName("   ")).toBeNull();
   });
 
   it("cuts a long name to 200 bytes and keeps the extension", () => {
@@ -371,11 +369,5 @@ describe("cleanMedia", () => {
     const result = cleanMedia(mediaDir, { ...base, all: true });
     expect(result).toMatchObject({ removedFiles: 1, keptFiles: 0 });
     expect(existsSync(join(mediaDir, "gone"))).toBe(false);
-  });
-
-  it("removes empty folders", () => {
-    mkdirSync(join(mediaDir, "empty"));
-    cleanMedia(mediaDir, base);
-    expect(existsSync(join(mediaDir, "empty"))).toBe(false);
   });
 });

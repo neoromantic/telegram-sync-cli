@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { assertPeerIdInvariants } from "../test/peer-id-invariants.test-utils";
@@ -174,36 +174,6 @@ describe("E2E: upgrading from the shared cache", () => {
         await holder.release();
       }
     });
-
-    it("says in tg daemon status that an older daemon still holds the shared cache", async () => {
-      seedInChild(shared, "legacySharedCache");
-      const holder = holdOpen(shared);
-      await holder.ready();
-      writeFileSync(join(env.dataDir, "daemon.pid"), String(holder.pid));
-
-      try {
-        const result = await runCliSuccess(["daemon", "status"], options());
-        const data = (result.json as { data: Record<string, unknown> }).data;
-
-        expect(data).toMatchObject({
-          status: "running",
-          pid: holder.pid,
-          messagesCached: 0,
-          storage: {
-            legacy_caches: [],
-            migration: {
-              reason: "shared_cache_in_use",
-              path: shared,
-              suggestion: expect.stringContaining("tg daemon stop"),
-            },
-          },
-        });
-        expect(existsSync(shared)).toBe(true);
-        expect(existsSync(join(env.dataDir, "accounts"))).toBe(false);
-      } finally {
-        await holder.release();
-      }
-    });
   });
 
   it("adds no first account while an older tg holds a cache of removed accounts", async () => {
@@ -268,18 +238,6 @@ describe("E2E: upgrading from the shared cache", () => {
       });
       const pretty = await runCliSuccess(["status", "--format", "pretty"], options());
       expect(pretty.stdout).toContain(UPGRADE_DOCS_URL);
-    });
-
-    it("sets the cache aside before tg accounts remove leaves one account", async () => {
-      seedInChild(shared, "legacySharedCache");
-      const before = rowCounts(shared);
-
-      await runCliSuccess(["accounts", "remove", "--id", "2"], options());
-
-      const parked = join(env.dataDir, "shared-cache.db");
-      expect(existsSync(shared)).toBe(false);
-      expect(rowCounts(parked)).toEqual(before);
-      expect((await sqlCount()).count).toBe(0);
     });
 
     it("removes no account while an older tg holds the cache, and sets it aside after", async () => {

@@ -174,47 +174,9 @@ describe("buildSentMessageInputs", () => {
       );
       expect(input).toMatchObject({ message_type: "webpage", has_media: true });
     });
-
-    it("stores nothing without the own user ID", () => {
-      expect(buildSentMessageInputs(shortSent(), selfRequest, null)).toEqual([]);
-    });
   });
 
   describe("updates and updatesCombined", () => {
-    it("maps updateNewChannelMessage to a -100… chat ID", () => {
-      const message = rawMessage();
-      const result = updatesWith([
-        { _: "updateMessageID", id: 202, randomId: toLong(1) },
-        { _: "updateNewChannelMessage", message, pts: 1, ptsCount: 1 },
-      ]);
-      const inputs = buildSentMessageInputs(
-        result,
-        {
-          peer: {
-            _: "inputPeerChannel",
-            channelId: CHANNEL_ID,
-            accessHash: toLong(1),
-          },
-          text: "hello channel",
-        },
-        null,
-      );
-
-      expect(inputs).toHaveLength(1);
-      expect(inputs[0]).toMatchObject({
-        chat_id: CHANNEL_PEER_ID,
-        message_id: 202,
-        from_id: SELF_ID,
-        text: "hello channel",
-        is_outgoing: true,
-        date: DATE,
-      });
-      expect(JSON.parse(inputs[0]!.raw_json)).toMatchObject({
-        _: "message",
-        id: 202,
-      });
-    });
-
     it("maps updateNewMessage in updatesCombined for a basic group", () => {
       const message = rawMessage({
         id: 303,

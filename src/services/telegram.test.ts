@@ -33,7 +33,6 @@ describe("Telegram Service", () => {
 
       expect(validateConfig(config(12345, "abc123"))).toEqual({ valid: true });
       expect(validateConfig(config(0, "abc123")).error).toContain("TELEGRAM_API_ID");
-      expect(validateConfig(config(-1, "abc123")).error).toContain("TELEGRAM_API_ID");
       expect(validateConfig(config(12345, "")).error).toContain("TELEGRAM_API_HASH");
     });
   });

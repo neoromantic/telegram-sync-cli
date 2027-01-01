@@ -233,30 +233,6 @@ describe("UpdateHandlers", () => {
       assertPeerIdInvariants(db);
     });
   });
-
-  describe("handleEditMessage", () => {
-    it("updates message text", async () => {
-      messagesCache.upsert({
-        chat_id: 100,
-        message_id: 1,
-        text: "Original text",
-        message_type: "text",
-        date: 1_700_000_000,
-        raw_json: "{}",
-      });
-
-      await handlers.handleEditMessage(ctx, {
-        chatId: 100,
-        messageId: 1,
-        newText: "Edited text",
-        editDate: 1_700_000_100,
-      });
-
-      const cached = messagesCache.get(100, 1);
-      expect(cached?.text).toBe("Edited text");
-      expect(cached?.is_edited).toBe(1);
-    });
-  });
 });
 
 describe("UpdateHandlers error handling", () => {

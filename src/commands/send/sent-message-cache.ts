@@ -52,7 +52,7 @@ function fromShortSentMessage(
   return { ...parsed, raw_json: toRawJson(result) };
 }
 
-/** The new messages of a response's updates, as messages_cache rows */
+/** messages_cache rows for the new messages among updates, under each one's own chat */
 export function newMessageInputs(updates: tl.TypeUpdate[]) {
   const inputs: MessageInput[] = [];
   for (const update of updates) {

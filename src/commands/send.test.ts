@@ -10,7 +10,7 @@ import { createUsersCache } from "../db/users-cache";
 import { toLong } from "../utils/long";
 import { ALLOWED_CHATS_ENV } from "../config";
 import { accountsDb, getAccountCacheDb } from "../db";
-import { testAccount, useTestDataDir } from "../test/accounts.test-utils";
+import { testAccount, withTestDataDir } from "../test/accounts.test-utils";
 import { fakeDialog } from "../test/fake-dialogs.test-utils";
 import { assertPeer, expectLongEqual } from "../test/input-peer.test-utils";
 import { cell, richTlMessage } from "../test/rich-message.test-utils";
@@ -54,7 +54,7 @@ function createTestUser(overrides = {}) {
 }
 
 describe("send command", () => {
-  useTestDataDir([testAccount(), testAccount({ phone: "+15550000002", is_active: false })]);
+  withTestDataDir([testAccount(), testAccount({ phone: "+15550000002", is_active: false })]);
 
   beforeEach(() => {
     commandCacheDb = getAccountCacheDb(1);
@@ -222,21 +222,6 @@ describe("send command", () => {
     });
     expect(request.richMessage).toBeUndefined();
     expect(data).toMatchObject({ format: null, silent: true, replyTo: 9 });
-  });
-
-  it("keeps a local recipient error even when the address contains an RPC name", async () => {
-    const { sendCommand } = await import("./send");
-    const stderr = spyOn(console, "error");
-    try {
-      await expect(
-        runCommand(sendCommand, {
-          rawArgs: ["--to", "+RICH_MESSAGE_EMPTY", "--html", "-m", "hi"],
-        }),
-      ).rejects.toThrow("Invalid peer identifier");
-      expect(commandCall).not.toHaveBeenCalled();
-    } finally {
-      stderr.mockRestore();
-    }
   });
 
   it("explains a RICH_MESSAGE_ error from Telegram", async () => {

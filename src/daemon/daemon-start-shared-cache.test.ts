@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { getAccountCachePath, getLegacyCachePath } from "../db";
-import { useTestDataDir } from "../test/accounts.test-utils";
+import { withTestDataDir } from "../test/accounts.test-utils";
 import { fakeTelegramClients } from "../test/fake-telegram-client.test-utils";
 import { seedInChild } from "../test/seed-in-child.test-utils";
 import { holdOpen } from "../test/shared-cache.test-utils";
@@ -16,7 +16,7 @@ const { DaemonExitCode } = await import("./types");
 const tempDir = join(process.cwd(), ".tmp", `daemon-start-shared-cache-${process.pid}`);
 const pidPath = join(tempDir, "daemon.pid");
 
-useTestDataDir();
+withTestDataDir();
 
 beforeEach(() => {
   mkdirSync(tempDir, { recursive: true });

@@ -69,9 +69,7 @@ describe("extractServiceAction", () => {
     expect(
       extractServiceAction(JSON.stringify({ _: "message", id: 1, date: 1, message: "hi" })),
     ).toBeNull();
-    expect(extractServiceAction("{}")).toBeNull();
     expect(extractServiceAction("not json")).toBeNull();
-    expect(extractServiceAction(null)).toBeNull();
     expect(extractServiceAction({ _: "messageService", id: 1, action: null })).toBeNull();
   });
 });

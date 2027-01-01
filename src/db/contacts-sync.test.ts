@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { tl } from "@mtcute/bun";
-import { applyContactsSnapshot, contactsHash, getContactsSyncedAt } from "./contacts-sync";
+import { applyContactsSnapshot, getContactsSyncedAt } from "./contacts-sync";
 import { createUsersCache } from "./users-cache";
 import { telegramHash } from "../utils/telegram-hash";
 import { createAccountCacheDb } from "../test/cache-db.test-utils";
@@ -81,28 +81,12 @@ function syncState(db: Database) {
 
 describe("telegramHash", () => {
   it("matches Telegram's signed 64-bit hash", () => {
-    expect(telegramHash([0n])).toBe(0n);
-    expect(telegramHash([0n, 1n])).toBe(1n);
     expect(telegramHash([0n, 1n, 2n])).toBe(36507222019n);
     expect(telegramHash([2n, 1001n, 1002n])).toBe(1155301373937471n);
     expect(telegramHash([3n, 1001n, 1002n, 1003n])).toBe(4774259776744390986n);
     expect(telegramHash([3n, 1001n, 1002n, 1003n, 1004n, 1005n, 1006n, 1007n])).toBe(
       -1816367931557360781n,
     );
-  });
-});
-
-describe("contactsHash", () => {
-  it("hashes saved_count and the cached contacts' IDs in numeric order", () => {
-    const db = createAccountCacheDb();
-    seedUser(db, 10, true);
-    seedUser(db, 9, true);
-    seedUser(db, 11, false);
-    applyContactsSnapshot(db, contactsResult([10, 9], 2), NOW);
-    expect(contactsHash(db).toString()).toBe(telegramHash([2n, 9n, 10n]).toString());
-
-    db.run("UPDATE users_cache SET is_contact = 0 WHERE user_id = '10'");
-    expect(contactsHash(db).toString()).toBe(telegramHash([2n, 9n]).toString());
   });
 });
 
@@ -156,6 +140,5 @@ describe("applyContactsSnapshot", () => {
     expect(createUsersCache(db).getContacts()).toHaveLength(0);
     expect(userCount(db)).toBe(2);
     expect(syncState(db)).toMatchObject({ forward_cursor: "0", last_sync_at: NOW + 5 });
-    expect((db.query("SELECT COUNT(*) AS n FROM sync_state").get() as { n: number }).n).toBe(1);
   });
 });

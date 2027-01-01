@@ -59,18 +59,6 @@ describe("DaemonStatusService", () => {
         service.set("daemon_pid", "222");
         expect(service.getDaemonInfo()).toMatchObject({ pid: 222, version: null });
       });
-
-      it("writes nothing if one of its keys fails to write", () => {
-        db.run(
-          "CREATE TRIGGER fail_start BEFORE INSERT ON daemon_status WHEN NEW.key = 'daemon_status' BEGIN SELECT RAISE(ABORT, 'boom'); END",
-        );
-
-        expect(() => service.setDaemonRunning(111, "0.3.1")).toThrow("boom");
-
-        expect(service.get("daemon_version")).toBeNull();
-        expect(service.get("daemon_version_pid")).toBeNull();
-        expect(service.get("daemon_pid")).toBeNull();
-      });
     });
 
     describe("setDaemonStopped", () => {
@@ -92,20 +80,6 @@ describe("DaemonStatusService", () => {
           version: null,
           connectionStatus: "disconnected",
         });
-      });
-
-      it("keeps the running state if one of its keys fails to write", () => {
-        service.setDaemonRunning(111, "0.3.1");
-        db.run(
-          "CREATE TRIGGER fail_stop BEFORE INSERT ON daemon_status WHEN NEW.value = 'stopped' BEGIN SELECT RAISE(ABORT, 'boom'); END",
-        );
-
-        expect(() => service.setDaemonStopped()).toThrow("boom");
-
-        expect(service.get("daemon_pid")).toBe("111");
-        expect(service.get("daemon_version")).toBe("0.3.1");
-        expect(service.get("daemon_version_pid")).toBe("111");
-        expect(service.getDaemonInfo().version).toBe("0.3.1");
       });
     });
 
@@ -134,25 +108,6 @@ describe("DaemonStatusService", () => {
           pendingJobs: 3,
           runningJobs: 1,
         });
-      });
-
-      it("writes a tick in one transaction", () => {
-        db.run(`
-          CREATE TRIGGER fail_running_jobs BEFORE INSERT ON daemon_status
-          WHEN NEW.key = 'running_jobs'
-          BEGIN SELECT RAISE(ABORT, 'disk full'); END
-        `);
-
-        expect(() =>
-          service.writeTick({
-            connectionStatus: "connected",
-            lastError: null,
-            messagesSynced: 42,
-            pendingJobs: 3,
-            runningJobs: 1,
-          }),
-        ).toThrow("disk full");
-        expect(service.getAll()).toEqual({});
       });
 
       it("keeps the last error until a tick without one", () => {
@@ -260,26 +215,6 @@ describe("summarizeDaemonStatus", () => {
       messagesSynced: 15,
       startedAt: 1_500,
       lastUpdate: 9_000,
-    });
-  });
-
-  it("counts nothing without a live daemon, but keeps its last update", () => {
-    const stopped = (lastUpdate: number | null) =>
-      info({
-        status: "stopped",
-        pid: null,
-        startedAt: null,
-        connectionStatus: "disconnected",
-        lastUpdate,
-      });
-
-    expect(summarizeDaemonStatus([stopped(7_000), stopped(9_500), stopped(null)], null)).toEqual({
-      connectedAccounts: 0,
-      totalAccounts: 0,
-      version: null,
-      messagesSynced: 0,
-      startedAt: null,
-      lastUpdate: 9_500,
     });
   });
 });

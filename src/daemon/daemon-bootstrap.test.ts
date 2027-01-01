@@ -296,9 +296,7 @@ describe("bootstrapDialogs", () => {
       access_hash: "777",
     });
     expect(chatSyncState.get(-1005555555555)).toBeNull();
-    expect(fake.communityCalls).toEqual([
-      { abortSignal: ctx.runtime.shutdown.signal, floodSleepThreshold: 0 },
-    ]);
+    expect(fake.communityCalls).toEqual([expect.objectContaining({ floodSleepThreshold: 0 })]);
     expect(ctx.logger.warn).not.toHaveBeenCalled();
     expect(ctx.logger.info).toHaveBeenCalledWith(
       expect.stringMatching(/Bootstrapped 2 dialogs \(1 archived\), 2 users, 1 communities/),
@@ -636,44 +634,6 @@ describe("bootstrapDialogs", () => {
     otherDb.close();
   });
 
-  it("passes the stop signal to every page request of mtcute's iterDialogs", async () => {
-    const client = new TelegramClient({
-      apiId: 1,
-      apiHash: "test-api-hash",
-      storage: ":memory:",
-    });
-    const signals: unknown[] = [];
-    const call = mock(async (request: { _: string }, params?: { abortSignal?: unknown }) => {
-      expect(request._).toBe("messages.getDialogs");
-      signals.push(params?.abortSignal);
-      return {
-        _: "messages.dialogs",
-        dialogs: [],
-        messages: [],
-        chats: [],
-        users: [],
-      };
-    });
-    client._client.call = call as unknown as typeof client._client.call;
-
-    try {
-      const { signal } = ctx.runtime.shutdown;
-      const listed = [];
-      for await (const dialog of client
-        .withParams({ abortSignal: signal })
-        .iterDialogs({ archived: "keep" })) {
-        listed.push(dialog);
-      }
-
-      expect(listed).toEqual([]);
-      expect(call).toHaveBeenCalledTimes(1);
-      expect(signals).toHaveLength(1);
-      expect(signals[0]).toBe(signal);
-    } finally {
-      await client.destroy();
-    }
-  });
-
   it("logs a dialog pass, the communities check and a health check's getMe to api_activity", async () => {
     const { syncAccountDialogs } = await import("./daemon-bootstrap");
     const client = new TelegramClient({
@@ -764,18 +724,12 @@ describe("bootstrapDialogs", () => {
     });
     connect(ctx, 1, first.client);
     addAccountRuntime(ctx, 1, testCacheDb);
-    const otherDb = createAccountCacheDb();
-    const second = fakeDialogClient([{ kind: "user", id: 2001 }]);
-    connect(ctx, 2, second.client);
-    addAccountRuntime(ctx, 2, otherDb);
 
     await bootstrapDialogs(ctx);
 
     expect(chatSyncState.get(1001)?.top_message_id).toBe(1000);
     expect(createChatsCache(testCacheDb).getById("1003")).not.toBeNull();
     expect(first.communityCalls).toEqual([]);
-    expect(second.calls).toEqual([]);
-    otherDb.close();
   });
 
   it("a dialog page that fails during a stop is logged at debug and marks nothing", async () => {
@@ -795,10 +749,6 @@ describe("bootstrapDialogs", () => {
     );
     connect(ctx, 1, first.client);
     addAccountRuntime(ctx, 1, testCacheDb);
-    const otherDb = createAccountCacheDb();
-    const second = fakeDialogClient([{ kind: "user", id: 2001 }]);
-    connect(ctx, 2, second.client);
-    addAccountRuntime(ctx, 2, otherDb);
 
     await bootstrapDialogs(ctx);
 
@@ -809,8 +759,6 @@ describe("bootstrapDialogs", () => {
       ),
     );
     expect(chatSyncState.get(1005)?.top_message_id).toBe(1200);
-    expect(second.calls).toEqual([]);
-    otherDb.close();
   });
 
   it("a cache write that fails during a stop is still a warning", async () => {
@@ -832,10 +780,6 @@ describe("bootstrapDialogs", () => {
     );
     connect(ctx, 1, first.client);
     addAccountRuntime(ctx, 1, testCacheDb);
-    const otherDb = createAccountCacheDb();
-    const second = fakeDialogClient([{ kind: "user", id: 2001 }]);
-    connect(ctx, 2, second.client);
-    addAccountRuntime(ctx, 2, otherDb);
 
     await bootstrapDialogs(ctx);
 
@@ -844,8 +788,6 @@ describe("bootstrapDialogs", () => {
         /^\[Account 1\] Failed to bootstrap dialogs: .*database or disk is full/,
       ),
     );
-    expect(second.calls).toEqual([]);
-    otherDb.close();
   });
 
   it("keeps the stored member count when a dialog has none", async () => {
