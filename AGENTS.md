@@ -280,7 +280,8 @@ longer exists since mtcute 0.29.
   `TELEGRAM_TEST_` variants), `TELEGRAM_TEST_ACCOUNT` and `TELEGRAM_TEST_SESSION_PATH` (or
   `TELEGRAM_TEST_SESSION`), pointing at a session logged in only for tests. Each test copies the
   session into a temp data dir; messages go only to the account's Saved Messages and are
-  deleted afterwards. Run them after changes to Telegram calls, sync or the daemon.
+  deleted afterwards. They are optional: the live check before a release is in
+  [docs/releasing.md](docs/releasing.md).
   `TELEGRAM_API_RECORD=1` records fixtures, `TELEGRAM_API_REPLAY=1` replays them offline
   (`TELEGRAM_API_FIXTURES_DIR` overrides the path); the daemon test needs a live connection.
 - Never read or write the real `~/.telegram-sync-cli` from tests.
