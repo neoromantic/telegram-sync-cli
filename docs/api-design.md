@@ -153,6 +153,7 @@ tg messages delete --chat @username --id 123 --revoke   # delete for everyone, c
 tg send --to @username --message "Hello"
 tg send --to @username -m "Hello" --silent
 tg send --to @username -m "Reply" --reply-to 123
+tg messages edit --chat @username --id 124 -m "Fixed reply"   # replace a sent message's text
 tg send --to me --file ./report.pdf --caption "Q3"   # one file: a photo, a video or a document
 
 # Media: a message's file into the account's media cache (cache-first)

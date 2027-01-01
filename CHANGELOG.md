@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `tg messages edit --chat <peer> --id <id> --message <text>` replaces the text of a message you
+  sent, or the caption of a message with a file, as plain text, or with `--markdown` or `--html`
+  as a rich message (`messages.editMessage`; the edit part of #23). A rich edit of a message with
+  a file is refused: its caption can only be plain text. It prints the edited message as
+  `tg messages get` does and stores it in the cache at once, so search finds the new text without
+  a daemon. Telegram's refusals (not your message, too old, same text, too long, no permission)
+  are `TELEGRAM_ERROR` with the reason in `details.telegramError`. It is a write: read-only mode
+  refuses it and `allowedChats` applies.
 - `tg messages delete --chat <peer> --id <id>... [--revoke]` deletes up to 100 messages of a chat
   (the delete part of #23). In a private chat, basic group or Saved Messages it deletes for this
   account, or for everyone with `--revoke`. A supergroup or channel always deletes for everyone, so
