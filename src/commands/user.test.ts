@@ -5,7 +5,7 @@ import type { tl } from "@mtcute/bun";
 import { getAccountCacheDb } from "../db";
 import { createUsersCache } from "../db/users-cache";
 import { toLong } from "../utils/long";
-import { testAccount, useTestDataDir } from "../test/accounts.test-utils";
+import { testAccount, withTestDataDir } from "../test/accounts.test-utils";
 
 const firstClient = { call: mock(async (_request: { _: string }) => ({})) };
 let secondClient: unknown = null;
@@ -15,7 +15,7 @@ const getClientForAccount = mock((accountId: number) =>
 );
 mock.module("../services/telegram", () => ({ getClientForAccount }));
 
-useTestDataDir([testAccount(), testAccount({ phone: "+15550000002", is_active: false })]);
+withTestDataDir([testAccount(), testAccount({ phone: "+15550000002", is_active: false })]);
 
 describe("userCommand with two accounts", () => {
   const BOB: tl.RawUser = {

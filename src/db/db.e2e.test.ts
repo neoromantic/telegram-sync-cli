@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { existsSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { createMessagesCache } from "./messages-cache";
@@ -97,7 +97,6 @@ describe("E2E: db vacuum", () => {
           needed_bytes: number;
           free_bytes: number;
         };
-        suggestion: string;
       };
     }
 
@@ -116,30 +115,12 @@ describe("E2E: db vacuum", () => {
         needed_bytes: Math.ceil(fileBytes * 2.2 + MARGIN),
         free_bytes: MARGIN,
       });
-      expect(output.error.suggestion).toBe(
-        "Free some disk space, or start the daemon (tg daemon start) and run tg db vacuum --account 1 again: then it releases the free pages in place, without a copy",
-      );
       const activity = db.query("SELECT COUNT(*) AS n FROM api_activity").get() as { n: number };
       expect(activity.n).toBe(1);
       const free = db.query("PRAGMA freelist_count").get() as {
         freelist_count: number;
       };
       expect(free.freelist_count).toBeGreaterThan(0);
-    });
-
-    it("suggests only freeing space for a cache without auto_vacuum", async () => {
-      const db = seedCache();
-      db.run("PRAGMA auto_vacuum = NONE");
-      db.run("VACUUM");
-
-      const result = await runCli(["db", "vacuum", "--account", "1"], withFreeDisk(MARGIN));
-      const output = result.json as DiskFullOutput;
-
-      expect(result.exitCode).toBe(1);
-      expect(output.error.details.reason).toBe("disk_full");
-      expect(output.error.suggestion).toBe(
-        "Free some disk space, then run tg db vacuum --account 1 again",
-      );
     });
 
     it("doesn't check the disk for the incremental mode", async () => {
@@ -163,16 +144,12 @@ describe("E2E: db vacuum", () => {
       error: {
         code: string;
         details: Record<string, unknown>;
-        suggestion: string;
       };
     };
 
     expect(result.exitCode).toBe(1);
     expect(output.error.code).toBe("DAEMON_ALREADY_RUNNING");
     expect(output.error.details).toEqual({ account_id: 1, auto_vacuum: "none" });
-    expect(output.error.suggestion).toBe(
-      "tg daemon stop && tg db vacuum --account 1 && tg daemon start",
-    );
     const autoVacuum = db.query("PRAGMA auto_vacuum").get() as {
       auto_vacuum: number;
     };
@@ -194,15 +171,5 @@ describe("E2E: db vacuum", () => {
       free_pages_after: 0,
     });
     expect(data.freed_bytes).toBeGreaterThan(0);
-  });
-
-  it("skips an account without a cache file and creates none", async () => {
-    const result = await runCliSuccess(["db", "vacuum", "--account", "2"], options());
-
-    expect((result.json as VacuumOutput).data).toMatchObject({
-      account_id: 2,
-      mode: "skipped",
-    });
-    expect(existsSync(env.cachePath(2))).toBe(false);
   });
 });

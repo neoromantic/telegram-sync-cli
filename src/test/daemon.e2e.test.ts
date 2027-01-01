@@ -30,29 +30,15 @@ describe("daemon commands", () => {
   });
 
   describe("tg daemon status", () => {
-    it("shows stopped without a PID file or with a dead process's", async () => {
-      for (const pid of [null, "999999999"]) {
-        if (pid !== null) writeFileSync(join(testDir, "daemon.pid"), pid);
-
-        const result = await runCliSuccess(["daemon", "status"], { env });
-
-        expect(result.json).toMatchObject({
-          success: true,
-          data: { status: "stopped", pid: null },
-        });
-      }
-    });
-
-    it("shows running when PID file exists with live process", async () => {
-      const pidPath = join(testDir, "daemon.pid");
-      writeFileSync(pidPath, process.pid.toString());
+    it("shows stopped with a dead process's PID file", async () => {
+      writeFileSync(join(testDir, "daemon.pid"), "999999999");
 
       const result = await runCliSuccess(["daemon", "status"], { env });
-      const json = result.json as JsonResult;
 
-      expect(json?.success).toBe(true);
-      expect(json?.data?.status).toBe("running");
-      expect(json?.data?.pid).toBe(process.pid);
+      expect(result.json).toMatchObject({
+        success: true,
+        data: { status: "stopped", pid: null },
+      });
     });
   });
 

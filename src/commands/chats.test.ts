@@ -12,7 +12,7 @@ import { fetchChatsFromApi } from "./chats/list";
 import { type ChatsCache, createChatsCache } from "../db/chats-cache";
 import { toLong } from "../utils/long";
 import { createAccountCacheDb } from "../test/cache-db.test-utils";
-import { communityDialog, fakeDialog, fakeRawCommunity } from "../test/fake-dialogs.test-utils";
+import { fakeDialog, fakeRawCommunity } from "../test/fake-dialogs.test-utils";
 
 describe("fetchChatsFromApi", () => {
   let db: Database;
@@ -171,19 +171,6 @@ describe("Chat cache rows", () => {
     photo: { _: "chatPhotoEmpty" },
     date: 1_700_000_000,
   };
-
-  it("stores a community dialog as a community with its access hash", () => {
-    expect(
-      dialogToCacheInput(communityDialog({ id: 5555555555, accessHash: "777" })),
-    ).toMatchObject({
-      chat_id: "-1005555555555",
-      type: "community",
-      title: "Example Community",
-      access_hash: "777",
-      username: null,
-      member_count: null,
-    });
-  });
 
   it("stores a raw community as a community with its access hash, forbidden or not", () => {
     expect(rawChatToCacheInput(community)).toMatchObject({

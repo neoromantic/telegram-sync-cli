@@ -11,8 +11,9 @@ telegram-sync-cli ships two ways:
   install time and there is no `postinstall` step. Requires Bun >= 1.4.
 - GitHub Releases and Homebrew: standalone binaries (Bun runtime and SQLite
   included) for every platform below, built by the release workflow. The
-  Homebrew formula `neoromantic/tap/tg` installs them; see
-  [releasing.md](releasing.md).
+  Homebrew formula `neoromantic/tap/tg` installs them. `NOTICE`, the licences of
+  the ported stemmers, ships with them: as a release asset and in the formula's
+  prefix (`$(brew --prefix tg)/NOTICE`); see [releasing.md](releasing.md).
 
 ## Build Commands
 
@@ -62,7 +63,10 @@ bun i -g @goodit/telegram-sync-cli
 
 ## Notes
 
-- The compiled binary includes the Bun runtime and SQLite; size is 70–100 MB.
+- The compiled binary includes the Bun runtime and SQLite; size is 150–180 MB.
+- Every build passes `--bytecode --format=esm`: Bun stores the code already compiled, so a command
+  doesn't parse the whole bundle each time it starts. It adds about 10 MB to the binary and works
+  for cross-compiled targets too.
 - SQLite: on macOS both `bun run` and the compiled binary use the system libsqlite3, so its
   version follows the macOS version; Linux and Windows use the SQLite bundled with Bun. The
   contentless search index needs 3.43.0 or newer, and an older SQLite falls back to the

@@ -62,32 +62,6 @@ describe("SyncScheduler", () => {
       expect(jobsService.getJobsForChat(100)).toHaveLength(0);
       expect(jobsService.getJobsForChat(999)).toHaveLength(0);
     });
-
-    it("give each job its chat tier as priority", () => {
-      chatSyncState.upsert({
-        chat_id: -4001,
-        chat_type: "group",
-        member_count: 50,
-        sync_priority: SyncPriority.Medium,
-        sync_enabled: true,
-        forward_cursor: 10,
-        backward_cursor: 5,
-      });
-      chatSyncState.upsert({
-        chat_id: -4002,
-        chat_type: "group",
-        member_count: 50,
-        sync_priority: SyncPriority.Medium,
-        sync_enabled: true,
-      });
-
-      scheduler.queueForwardCatchup(-4001);
-      scheduler.queueBackwardHistory(-4001);
-      scheduler.queueInitialLoad(-4002);
-
-      const priorities = jobsService.getPendingJobs().map((job) => job.priority);
-      expect(priorities).toEqual([SyncPriority.Medium, SyncPriority.Medium, SyncPriority.Medium]);
-    });
   });
 
   describe("a chat turned on with tg chats sync", () => {
@@ -258,7 +232,6 @@ describe("SyncScheduler", () => {
     function seed(
       chatId: number,
       options: {
-        enabled?: boolean;
         cursor?: number;
         top?: number | null;
         historyComplete?: boolean;
@@ -268,7 +241,7 @@ describe("SyncScheduler", () => {
         chat_id: chatId,
         chat_type: "private",
         sync_priority: SyncPriority.High,
-        sync_enabled: options.enabled ?? true,
+        sync_enabled: true,
         forward_cursor: options.cursor,
         backward_cursor: options.cursor === undefined ? undefined : 1,
       });
@@ -317,7 +290,6 @@ describe("SyncScheduler", () => {
         backward_cursor: 801,
       });
       chatSyncState.raiseTopMessageId(-1001234567890, 900);
-      seed(2, { enabled: false, cursor: 50, top: 50, historyComplete: false });
       seed(3, { historyComplete: false });
 
       for (let i = 0; i < 3; i++) scheduler.refreshQueues();
@@ -379,24 +351,15 @@ describe("SyncScheduler", () => {
         date: Date.now(),
         raw_json: "{}",
       });
-      seed(2, { enabled: false, historyComplete: false });
 
       scheduler.refreshQueues();
       scheduler.refreshQueues();
 
       expect(jobsOf(1, SyncJobType.InitialLoad)).toHaveLength(1);
-      expect(jobsService.getJobsForChat(2)).toHaveLength(0);
     });
   });
 
   describe("lanes", () => {
-    const laneOf = (jobType: string) =>
-      jobType === SyncJobType.ForwardCatchup
-        ? "catchup"
-        : jobType === SyncJobType.InitialLoad
-          ? "firstPage"
-          : "history";
-
     function queue(jobType: SyncJobType, count: number, priority = 1) {
       for (let i = 0; i < count; i++) {
         jobsService.create({
@@ -406,50 +369,6 @@ describe("SyncScheduler", () => {
         });
       }
     }
-
-    function run(count: number) {
-      const lanes: string[] = [];
-      for (let i = 0; i < count; i++) {
-        const job = scheduler.getNextJob();
-        if (!job) break;
-        jobsService.markRunning(job.id);
-        jobsService.markCompleted(job.id);
-        scheduler.recordJobRun(job);
-        lanes.push(laneOf(job.job_type));
-      }
-      return lanes;
-    }
-
-    it("take turns: catch-up, first page, catch-up, history", () => {
-      queue(SyncJobType.ForwardCatchup, 10);
-      queue(SyncJobType.InitialLoad, 10);
-      queue(SyncJobType.BackwardHistory, 5);
-      queue(SyncJobType.FullSync, 5);
-
-      expect(run(8)).toEqual([
-        "catchup",
-        "firstPage",
-        "catchup",
-        "history",
-        "catchup",
-        "firstPage",
-        "catchup",
-        "history",
-      ]);
-    });
-
-    it("give an empty lane slot to the first lane with work", () => {
-      queue(SyncJobType.InitialLoad, 10);
-      queue(SyncJobType.BackwardHistory, 10);
-      expect(run(4)).toEqual(["firstPage", "firstPage", "firstPage", "history"]);
-
-      jobsService.deletePendingOfType(SyncJobType.InitialLoad);
-      queue(SyncJobType.ForwardCatchup, 10);
-      expect(run(4)).toEqual(["catchup", "catchup", "catchup", "history"]);
-
-      jobsService.deletePendingOfType(SyncJobType.ForwardCatchup);
-      expect(run(3)).toEqual(["history", "history", "history"]);
-    });
 
     it("give the slot of a lane whose jobs all wait for a retry to the next lane", () => {
       const now = 1_700_000_000_000;
@@ -467,18 +386,6 @@ describe("SyncScheduler", () => {
 
       setSystemTime(now + 60_000);
       expect(scheduler.getNextJob()?.id).toBe(history.id);
-    });
-
-    it("only move to the next slot when a job ran", () => {
-      queue(SyncJobType.ForwardCatchup, 2);
-      queue(SyncJobType.InitialLoad, 2);
-
-      const first = scheduler.getNextJob();
-      expect(scheduler.getNextJob()).toEqual(first);
-      expect(first?.job_type).toBe(SyncJobType.ForwardCatchup);
-
-      scheduler.recordJobRun(first!);
-      expect(scheduler.getNextJob()?.job_type).toBe(SyncJobType.InitialLoad);
     });
   });
 

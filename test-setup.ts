@@ -11,6 +11,7 @@ process.env.TELEGRAM_SYNC_CLI_DATA_DIR = testDataDir;
 afterAll(() => rmSync(testDataDir, { recursive: true, force: true }));
 
 process.env.TELEGRAM_SYNC_CLI_TELEMETRY = "0";
+process.env.TELEGRAM_SYNC_CLI_FEEDBACK_URL = "http://127.0.0.1:9/feedback";
 
 for (const key of ["TELEGRAM_API_ID", "TELEGRAM_API_HASH"] as const) {
   const stashKey = key.replace("TELEGRAM_", "TELEGRAM_TEST_");

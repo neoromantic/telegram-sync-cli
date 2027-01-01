@@ -347,8 +347,9 @@ tg sql --query="SELECT first_name, last_name, username, phone FROM users_cache W
 
 | Code                    | Description                                                                                                                                          |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SQL_SYNTAX_ERROR`      | Invalid SQL syntax                                                                                                                                   |
+| `SQL_SYNTAX_ERROR`      | Invalid SQL: a syntax error, an incomplete query or an unknown function                                                                              |
 | `SQL_TABLE_NOT_FOUND`   | Table doesn't exist                                                                                                                                  |
+| `SQL_COLUMN_NOT_FOUND`  | Column doesn't exist; `suggestion` names the `tg sql print-schema` call that lists a table's columns                                                 |
 | `SQL_WRITE_NOT_ALLOWED` | Write operation attempted                                                                                                                            |
 | `SQL_OPERATION_BLOCKED` | More than one statement in a query                                                                                                                   |
 | `AUTH_REQUIRED`         | No account: log in with `tg auth login` (exit 2)                                                                                                     |
@@ -371,4 +372,4 @@ Source files:
 
 ---
 
-_Last updated: 2026-10-21_
+_Last updated: 2026-12-25_

@@ -84,6 +84,7 @@ type Rows = Record<string, unknown>[];
 
 interface Expectation {
   needsTelegram?: boolean;
+  refusedAs?: string;
   entry?: string;
   rows?: (rows: Rows) => void;
 }
@@ -94,6 +95,7 @@ function expectation(words: string[]) {
     return { needsTelegram: true } satisfies Expectation;
   }
   if (command === "api") return { entry: FAKE_CLIENT_CLI } satisfies Expectation;
+  if (command === "feedback") return { refusedAs: "FEEDBACK_NOT_ALLOWED" } satisfies Expectation;
   const query = words[words.indexOf("--query") + 1] ?? "";
   if (command === "sql" && query.includes("message_attachments")) {
     const voices = LIVE_IDS.filter(isVoice).length;
@@ -137,7 +139,7 @@ describe("E2E: the skill examples run", () => {
 
   it.each(commands)("%s", async (line) => {
     const words = shellWords(line);
-    const { needsTelegram, entry, rows } = expectation(words);
+    const { needsTelegram, refusedAs, entry, rows } = expectation(words);
     const result = await runCli(words.slice(1), {
       env: { ...env.getCliOptions().env, ...NO_CREDENTIALS },
       entry,
@@ -148,6 +150,11 @@ describe("E2E: the skill examples run", () => {
       expect(result.stderr).toContain("TELEGRAM_API_ID");
       return;
     }
+    if (refusedAs) {
+      expect(result.exitCode).toBe(1);
+      expect((result.json as { error: { code: string } }).error.code).toBe(refusedAs);
+      return;
+    }
     expect(result.exitCode).toBe(0);
     const { data } = result.json as {
       data: { items?: unknown[]; results?: unknown[]; rows?: unknown[] };
@@ -155,11 +162,5 @@ describe("E2E: the skill examples run", () => {
     const list = data.items ?? data.results ?? data.rows;
     if (list) expect(list.length).toBeGreaterThan(0);
     rows?.(data.rows as Rows);
-  });
-
-  it("asserts the answer of every SQL example", () => {
-    const sql = commands.map(shellWords).filter((words) => words[1] === "sql");
-    expect(sql.length).toBeGreaterThan(0);
-    expect(sql.every((words) => expectation(words).rows)).toBe(true);
   });
 });

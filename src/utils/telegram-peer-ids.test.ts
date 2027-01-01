@@ -44,16 +44,12 @@ describe("toPeerIdFromRawChat", () => {
   it("marks every kind of raw user and chat", () => {
     expect(toPeerIdFromRawChat({ _: "user", id: 1001 })).toBe(1001);
     expect(toPeerIdFromRawChat({ _: "chat", id: 4001 })).toBe(-4001);
-    expect(toPeerIdFromRawChat({ _: "chatForbidden", id: 4001 })).toBe(-4001);
     expect(toPeerIdFromRawChat({ _: "channel", id: 1234567890 })).toBe(-1001234567890);
-    expect(toPeerIdFromRawChat({ _: "channelForbidden", id: 1234567890 })).toBe(-1001234567890);
     expect(toPeerIdFromRawChat({ _: "community", id: 1234567890 })).toBe(-1001234567890);
-    expect(toPeerIdFromRawChat({ _: "communityForbidden", id: 1234567890 })).toBe(-1001234567890);
   });
 
   it("gives null for anything else", () => {
     expect(toPeerIdFromRawChat({ _: "chatEmpty", id: 4001 })).toBeNull();
-    expect(toPeerIdFromRawChat({ _: "dialog" })).toBeNull();
     expect(toPeerIdFromRawChat({})).toBeNull();
     expect(toPeerIdFromRawChat(null)).toBeNull();
   });

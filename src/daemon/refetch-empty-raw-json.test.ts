@@ -244,7 +244,8 @@ describe("refetching messages cached with an empty raw_json (#130)", () => {
       { _: "messageEmpty", id: 4 },
     ]);
 
-    while (!(await migrateBatchThenRunJobs(1))) {}
+    let finished = false;
+    while (!finished) finished = await migrateBatchThenRunJobs(1);
 
     expect(requests).toHaveLength(1);
     expect(rawJsonOf(DM, 3)).toBe("{}");

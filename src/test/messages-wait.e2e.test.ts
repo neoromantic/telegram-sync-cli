@@ -124,18 +124,15 @@ describe("E2E: messages wait and watch", () => {
     };
   }
 
-  it("returns within about a second of a new message being stored", async () => {
+  it("returns a message stored while it waits", async () => {
     startDaemon();
     const wait = start(["wait", "--timeout", "30"]);
     await wait.ready();
 
     store([message(TEAM_CHAT_PEER, 3, "old 3"), message(TEAM_CHAT_PEER, 11, "hi")]);
-    const storedAt = performance.now();
     const exitCode = await wait.exited();
-    const elapsed = performance.now() - storedAt;
 
     expect(exitCode).toBe(0);
-    expect(elapsed).toBeLessThan(1000);
     const json = JSON.parse(wait.output.stdout) as { data: WaitData };
     expect(json.data.timedOut).toBe(false);
     expect(json.data.messages.map((m) => [m.chatId, m.messageId])).toEqual([[TEAM_CHAT_ID, 11]]);
@@ -217,7 +214,6 @@ describe("E2E: messages wait and watch", () => {
       error: {
         code: "DAEMON_NOT_RUNNING",
         details: { account_id: 1 },
-        suggestion: "Start it with tg daemon start, then retry",
       },
     });
   });

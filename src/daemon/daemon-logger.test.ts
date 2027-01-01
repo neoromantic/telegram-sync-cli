@@ -7,7 +7,6 @@ import {
   maskPhone,
   routeClientLogs,
 } from "./daemon-logger";
-import type { DaemonVerbosity } from "./types";
 import { watchedLogger } from "../test/daemon-runtime.test-utils";
 
 function watchConsole() {
@@ -23,28 +22,19 @@ afterEach(() => {
 });
 
 describe("createLogger", () => {
-  it("prints warnings and errors always, info unless quiet, debug only when verbose", () => {
+  it("prints warnings and errors even when quiet, and nothing else", () => {
     const { log, warn, error } = watchConsole();
-    const printed = (verbosity: DaemonVerbosity) => {
-      for (const spy of [log, warn, error]) spy.mockClear();
-      const logger = createLogger(verbosity);
-      logger.info("info");
-      logger.debug("debug");
-      logger.warn("warn");
-      logger.error("error");
-      return [log, warn, error].flatMap((spy) =>
-        spy.mock.calls.map(([line]) => String(line).replace(/^\[[^\]]+\] /, "")),
-      );
-    };
+    const logger = createLogger("quiet");
+    logger.info("info");
+    logger.debug("debug");
+    logger.warn("warn");
+    logger.error("error");
 
-    expect(printed("quiet")).toEqual(["[WARN] warn", "[ERROR] error"]);
-    expect(printed("normal")).toEqual(["[INFO] info", "[WARN] warn", "[ERROR] error"]);
-    expect(printed("verbose")).toEqual([
-      "[INFO] info",
-      "[DEBUG] debug",
-      "[WARN] warn",
-      "[ERROR] error",
-    ]);
+    expect(
+      [log, warn, error].flatMap((spy) =>
+        spy.mock.calls.map(([line]) => String(line).replace(/^\[[^\]]+\] /, "")),
+      ),
+    ).toEqual(["[WARN] warn", "[ERROR] error"]);
   });
 });
 

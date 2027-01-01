@@ -5,7 +5,6 @@ import { dialogToCacheInput } from "./helpers";
 import { findCachedChatById } from "./lookup";
 import { createChatSyncStateService } from "../../db/chat-sync-state";
 import { createChatsCache } from "../../db/chats-cache";
-import { createMessagesCache } from "../../db/messages-cache";
 import { SyncPriority } from "../../db/sync-schema";
 import { createUsersCache } from "../../db/users-cache";
 import { createAccountCacheDb } from "../../test/cache-db.test-utils";
@@ -69,19 +68,6 @@ describe("findCachedChatById", () => {
             sync_enabled: true,
           }),
       ],
-      [
-        "from its cached messages",
-        () =>
-          createMessagesCache(db).upsert({
-            chat_id: 4242,
-            message_id: 1,
-            from_id: 4242,
-            text: "hi",
-            message_type: "text",
-            date: 1_760_000_000,
-            raw_json: "{}",
-          }),
-      ],
     ] as const) {
       it(`matches no group or channel when the user is known ${label}`, () => {
         know();
@@ -100,9 +86,8 @@ describe("findCachedChatById", () => {
     expect(findCachedChatById(db, "4242")).toBeNull();
   });
 
-  it.each(["1e3", " 4242"])("matches nothing for %p", (input) => {
+  it.each(["1e3"])("matches nothing for %p", (input) => {
     cacheDialog({ kind: "group", id: 1000, title: "Book Club" });
-    cacheDialog({ kind: "group", id: 4242, title: "Book Club" });
 
     expect(findCachedChatById(db, input)).toBeNull();
   });

@@ -75,6 +75,8 @@ export const COMMAND_ACCESS: Record<string, CommandAccess> = {
   "messages watch": { chatArgs: ["chat"], crossChat: true },
   "messages unread": { chatArgs: ["chat"], crossChat: true },
   "messages read": { write: true, chatArgs: ["chat"] },
+  "messages edit": { write: true, chatArgs: ["chat"] },
+  "messages delete": { write: true, chatArgs: ["chat"] },
   "messages forward": { write: true, chatArgs: ["from", "to"] },
   "media download": CHAT,
   "media clean": LOCAL,
@@ -92,6 +94,10 @@ export const COMMAND_ACCESS: Record<string, CommandAccess> = {
   "telemetry status": LOCAL,
   "telemetry on": LOCAL,
   "telemetry off": LOCAL,
+  "feedback send": LOCAL,
+  "feedback agent status": LOCAL,
+  "feedback agent on": LOCAL,
+  "feedback agent off": LOCAL,
 };
 
 /** The parts of a citty command that the walk reads */

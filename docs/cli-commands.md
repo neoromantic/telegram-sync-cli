@@ -6,24 +6,25 @@
 
 ## Command Index
 
-| Command     | Notes                                                                                                                                                                           |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `auth`      | login, login-qr, logout, status                                                                                                                                                 |
-| `accounts`  | list, switch, remove, info                                                                                                                                                      |
-| `contacts`  | list, search, get (cached; supports `--fresh`)                                                                                                                                  |
-| `chats`     | list, search (cache-only), get (@username only), sync (cache-only)                                                                                                              |
-| `messages`  | list, get (cache-first, `--fresh`), search (FTS5, cache-only), wait and watch (new messages the daemon stores), unread (cache, `--fresh`), read (marks a chat read on Telegram) |
-| `send`      | send a message or one file (`--to`, `--message`, `--file`)                                                                                                                      |
-| `media`     | download (cache-first), clean                                                                                                                                                   |
-| `api`       | raw Telegram API calls                                                                                                                                                          |
-| `me`        | current user                                                                                                                                                                    |
-| `user`      | user lookup                                                                                                                                                                     |
-| `status`    | system status                                                                                                                                                                   |
-| `daemon`    | start/stop/status                                                                                                                                                               |
-| `db`        | vacuum: prune an account's cache and give its free space back to the disk; migrate: finish its background migrations                                                            |
-| `sql`       | read-only cache queries                                                                                                                                                         |
-| `telemetry` | status, on, off: [usage stats](configuration.md#usage-stats)                                                                                                                    |
-| `skill`     | install (the agent skill into `--dir`), validate: [agent skill](api-design.md#agent-skill)                                                                                      |
+| Command     | Notes                                                                                                                                                                                                                                   |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth`      | login, login-qr, logout, status                                                                                                                                                                                                         |
+| `accounts`  | list, switch, remove, info                                                                                                                                                                                                              |
+| `contacts`  | list, search, get (cached; supports `--fresh`)                                                                                                                                                                                          |
+| `chats`     | list, search (cache-only), get (@username only), sync (cache-only)                                                                                                                                                                      |
+| `messages`  | list, get (cache-first, `--fresh`), search (FTS5, cache-only), wait and watch (new messages the daemon stores), unread (cache, `--fresh`), read (marks a chat read on Telegram), edit, delete and forward (change messages on Telegram) |
+| `send`      | send a message or one file (`--to`, `--message`, `--file`)                                                                                                                                                                              |
+| `media`     | download (cache-first), clean                                                                                                                                                                                                           |
+| `api`       | raw Telegram API calls                                                                                                                                                                                                                  |
+| `me`        | current user                                                                                                                                                                                                                            |
+| `user`      | user lookup                                                                                                                                                                                                                             |
+| `status`    | system status                                                                                                                                                                                                                           |
+| `daemon`    | start/stop/status                                                                                                                                                                                                                       |
+| `db`        | vacuum: prune an account's cache and give its free space back to the disk; migrate: finish its background migrations                                                                                                                    |
+| `sql`       | read-only cache queries                                                                                                                                                                                                                 |
+| `telemetry` | status, on, off: [usage stats](configuration.md#usage-stats)                                                                                                                                                                            |
+| `skill`     | install (the agent skill into `--dir`), validate: [agent skill](api-design.md#agent-skill)                                                                                                                                              |
+| `feedback`  | send a report to the maintainer; agent status, on, off: [feedback](#feedback)                                                                                                                                                           |
 
 ## Global Flags
 
@@ -220,7 +221,8 @@ tg messages search --query "hello world"           # both words, any order
 tg messages search --query '"hello world"'         # the exact phrase (or --phrase)
 tg messages search --query "error OR timeout" --chat @teamchat --sender @alice
 tg messages search --query "todo" --chat me        # Saved Messages; --sender me: your own
-tg messages search --query "квартир*" --includeDeleted   # every word form
+tg messages search --query "квартир*" --includeDeleted   # every word that starts so
+tg messages search --query "квартира" --forms      # its other forms: квартиру, квартирой…
 tg messages search --query "deploy" --since 7d --sort relevance --count --snippet
 tg messages wait --chat @username --after 1200     # the next reply after message 1200
 tg messages wait --timeout 300 --settle 3          # any chat; then 3 quiet seconds
@@ -230,6 +232,9 @@ tg messages unread --chat @username --limit 50     # of one chat
 tg messages unread --fresh                         # counts and missing messages from Telegram
 tg messages read --chat @username                  # mark the whole chat read
 tg messages read --chat @username --max-id 1200    # only up to message 1200
+tg messages edit --chat @username --id 1200 --message "New text"   # replace a sent message's text
+tg messages edit --chat me --id 1200 --markdown -m "$(cat report.md)"   # make it a rich message
+tg messages delete --chat @username --id 1200 --id 1201 --revoke   # delete for everyone
 tg messages forward --from @alice --to me --id 1200 --id 1201   # copy two messages into Saved Messages
 ```
 
@@ -317,8 +322,8 @@ What a filtered page promises:
    it) or when only `types` is missing.
 5. **`next` of an incomplete page fills first, then reads the same page again**, since filling
    can add matches to it: `tg messages list --chat=… --limit=100 [--before=<missingBefore>]
-   --fresh` caches that page from Telegram (it needs credentials and a connection), `tg db
-   migrate` finishes the type migration, and the last command is this page again. Repeat until
+--fresh` caches that page from Telegram (it needs credentials and a connection), `tg db
+migrate` finishes the type migration, and the last command is this page again. Repeat until
    the page is complete; each round fills up to 100 more messages. When only a media message’s
    type is missing, the list omits `next` even if it returned `--limit` known matches. The
    `suggestion` gives a `tg messages list --fresh` command to try once. Repeat the original
@@ -442,6 +447,99 @@ only the cache, so `--fresh` is `INVALID_ARGS` (exit 3), not a cached answer tha
 fetch the chat with `tg messages list --chat <chat> --fresh` first. The rules and examples are in
 [search.md](search.md#query-rules).
 
+Without flags each word matches only as typed. `--forms` makes each plain word also match its
+other forms in the cache: Russian case forms (`квартира`, `квартиру`, `квартирой`), English
+plurals (`meeting`, `meetings`), with `ё` read as `е`. A query with FTS5 syntax or `--phrase`
+with `--forms` is `INVALID_ARGS` (exit 3). While `allowedChats` is set, `--forms` matches words
+only as typed (`forms` is `null`): the forms come from the whole cache and could show words of
+other chats. The answer's `forms` lists, for each query word as typed, the index words searched
+for (`words`) and whether more were left out (`cut`, past 30); it is `null` without `--forms`,
+and `filters.forms` says whether `--forms` was given. `next` keeps `--forms`. How it works, its
+limits and its measured quality: [search.md](search.md#word-forms). From a made-up cache, with
+each result trimmed to its ID and text:
+
+```bash
+tg messages search --query квартира --forms --limit 3 --snippet
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "query": "квартира",
+    "filters": {
+      "chat": null,
+      "sender": null,
+      "includeDeleted": false,
+      "phrase": false,
+      "forms": true,
+      "since": null,
+      "until": null
+    },
+    "sort": "date",
+    "forms": {
+      "квартира": {
+        "words": ["квартира", "квартирах", "квартирой", "квартиру", "квартиры"],
+        "cut": false
+      }
+    },
+    "results": [
+      { "messageId": 1, "text": "Сдаю квартиру у парка", "snippet": "Сдаю **квартиру** у парка", … },
+      { "messageId": 2, "text": "Квартира ещё свободна?", "snippet": "**Квартира** ещё свободна?", … },
+      { "messageId": 3, "text": "Поговорим о квартирах и ценах", "snippet": "Поговорим о **квартирах** и ценах", … }
+    ],
+    "total": 3,
+    "count": null,
+    "limit": 3,
+    "offset": 0,
+    "source": "cache",
+    "stale": false
+  },
+  "next": [
+    {
+      "command": "tg messages search --query='квартира' --forms --limit=3 --offset=3 --snippet",
+      "why": "The next page of results."
+    }
+  ]
+}
+```
+
+Without `--forms` the same query finds only message 2, the one with `квартира` itself, and
+there is no next page:
+
+```bash
+tg messages search --query квартира --limit 3 --snippet
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "query": "квартира",
+    "filters": {
+      "chat": null,
+      "sender": null,
+      "includeDeleted": false,
+      "phrase": false,
+      "forms": false,
+      "since": null,
+      "until": null
+    },
+    "sort": "date",
+    "forms": null,
+    "results": [
+      { "messageId": 2, "text": "Квартира ещё свободна?", "snippet": "**Квартира** ещё свободна?", … }
+    ],
+    "total": 1,
+    "count": null,
+    "limit": 3,
+    "offset": 0,
+    "source": "cache",
+    "stale": false
+  }
+}
+```
+
 #### Waiting for new messages
 
 `tg messages wait [--chat <peer>] [--after <id>] [--timeout 60] [--settle 0]` blocks until the
@@ -531,6 +629,108 @@ the chat's dialog (`messages.getPeerDialogs`) and writes its new unread state to
 `maxId` is the `--max-id` passed, `null` for everything. Like `tg send`, it is a Telegram
 mutation, so it needs credentials and a connection; the daemon never marks anything read.
 
+`tg messages edit --chat <peer> --id <id> --message <text>` (`-m`) replaces the text of a message
+you sent, or the caption of a message with a file, through `messages.editMessage`. The new text
+is plain: formatting the message had is dropped, and its file stays. With `--markdown` or
+`--html` the new text becomes a rich message (headings, tables, lists), parsed by Telegram as
+`tg send` describes; both flags together give `INVALID_ARGS` (exit 3). So does a rich edit of a
+message with a file or another attachment, checked with one more request before the edit: its
+caption can only be plain text, and Telegram would drop the caption it has. A text message with
+a link preview can become rich. `format` in the result is `markdown`, `html`, or `null` for
+plain text. The command prints the
+edited message as `tg messages get` prints it and writes it to the cache at once, as `tg send`
+does for a sent message. So `tg messages search` finds the new text, and no longer the old,
+without a daemon:
+
+```json
+{ "chatId": 10, "messageId": 12, "edited": true, "format": null,
+  "message": { "chatId": 10, "messageId": 12, "text": "See you at ten.", "isOutgoing": true,
+               "isEdited": true, "editDate": 1760003600, "date": 1760000000, … } }
+```
+
+`message` is `null` when the edited message could not be stored in the cache, as in a group
+the account hasn't written in for 90 days
+([sync-strategy.md](sync-strategy.md#group-participation)); the edit is done either way. An empty `--message` is `INVALID_ARGS`. When Telegram refuses the edit, the error is
+`TELEGRAM_ERROR` (exit 5) with Telegram's error name in `details.telegramError`, beside `chatId`
+and `messageId`, and the cached message stays as it was:
+
+| `details.telegramError`                       | Meaning                                                 |
+| --------------------------------------------- | ------------------------------------------------------- |
+| `MESSAGE_NOT_MODIFIED`                        | the message already has this text                       |
+| `MESSAGE_ID_INVALID`                          | the chat has no message with this ID that can be edited |
+| `MESSAGE_AUTHOR_REQUIRED`                     | someone else sent the message                           |
+| `MESSAGE_EDIT_TIME_EXPIRED`                   | the message is too old to edit                          |
+| `MESSAGE_TOO_LONG`, `MEDIA_CAPTION_TOO_LONG`  | the text is too long for a message, or for a caption    |
+| `CHAT_WRITE_FORBIDDEN`, `CHAT_ADMIN_REQUIRED` | no permission to edit messages in this chat             |
+| `RICH_MESSAGE_…`                              | Telegram refused the rich message, as for `tg send`     |
+
+Any other refusal by Telegram is `Failed to edit the message: <Telegram's error>`.
+
+`tg messages delete --chat <peer> --id <id>` deletes messages of a chat. A delete cannot be
+undone. Repeat `--id` for several messages, up to 100 per call (more, or an empty list such as
+`--no-id`, is `INVALID_ARGS`; a repeated ID counts once). `--revoke` takes no value:
+`--revoke false` or `--revoke=no` is `INVALID_ARGS` (exit 3) before anything is sent;
+`--revoke=false` and `--no-revoke` leave it off. In a private chat, a basic group or Saved Messages it calls
+`messages.deleteMessages`, which deletes only for this account unless `--revoke` deletes for
+everyone. In a supergroup or channel it calls `channels.deleteMessages`, which always deletes for
+everyone. So there `--revoke` is required: without it the command deletes nothing and returns
+`INVALID_ARGS` (exit 3) with the `suggestion` to add it.
+
+The command first fetches the IDs (`messages.getMessages`, or `channels.getMessages` in a
+supergroup or channel) and deletes only if every one is a message of `--chat`.
+`messages.deleteMessages` names no chat: message IDs of private chats and basic groups are
+shared across the account, so an ID would delete whatever message has it. In a supergroup or
+channel the check keeps an ID the chat never had from being reported as deleted. Otherwise
+nothing is deleted, and the error lists the IDs in `details.missingIds` without saying which
+chat holds them:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "TELEGRAM_ERROR",
+    "message": "Chat 10 has no message 40: nothing was deleted",
+    "details": { "chatId": 10, "missingIds": [40] },
+    "retryable": false
+  }
+}
+```
+
+After Telegram confirms, the command asks Telegram which of the messages are gone and marks
+those deleted in the cache, so `tg messages list` and `tg messages search` leave them out unless
+`--includeDeleted`:
+
+```json
+{
+  "chatId": 10,
+  "messageIds": [12, 13],
+  "deletedCount": 2,
+  "deletedIds": [12, 13],
+  "unverifiedIds": [],
+  "forEveryone": true
+}
+```
+
+`messageIds` are the IDs asked for. `deletedCount` is the number Telegram reports deleted
+(`ptsCount`), which can be lower when Telegram leaves a message in place without an error; the
+command still succeeds. `deletedIds` are the IDs Telegram no longer has. If that check fails, for example
+on a flood wait, the delete has still happened and the command succeeds with `deletedIds: []`
+and every ID in `unverifiedIds`, and the cache stays as it was. `forEveryone` is `true` with
+`--revoke`, `false` without it.
+When Telegram refuses, the error is `TELEGRAM_ERROR` (exit 5) with Telegram's error name in
+`details.telegramError`, beside `chatId` and `messageIds`, and the cache stays as it was:
+
+| `details.telegramError`                | Meaning                                                             |
+| -------------------------------------- | ------------------------------------------------------------------- |
+| `MESSAGE_DELETE_FORBIDDEN`             | one of the messages can't be deleted, most likely a service message |
+| `MESSAGE_ID_INVALID`, `MSG_ID_INVALID` | one of the IDs is invalid in this chat                              |
+| `CHAT_ADMIN_REQUIRED`                  | no permission to delete these messages                              |
+| `CHANNEL_PRIVATE`                      | you are not a member of the chat                                    |
+
+Any other failure is `Failed to delete the messages: <Telegram's error>`. Pinning still goes
+through `tg api`
+([#23](https://github.com/neoromantic/telegram-sync-cli/issues/23)).
+
 `tg messages forward --from <peer> --to <peer> --id <id> [--id <id> ...]` forwards messages of
 one chat into another as you, in one `messages.forwardMessages` call. Both chats take the forms
 of `--chat`, and `me` is Saved Messages. The copies are new messages, sent as you: this
@@ -574,9 +774,7 @@ nothing is cached:
 | `SLOWMODE_MULTI_MSGS_DISABLED`                                                                                          | slow mode in the target chat allows one message at a time                                 |
 
 Any other failure is `Failed to forward the messages: <Telegram's error>`. Forwarding without
-the author or captions, silently, on a schedule or into a forum topic isn't supported yet;
-editing, deleting and pinning still go through `tg api`
-([#23](https://github.com/neoromantic/telegram-sync-cli/issues/23)).
+the author or captions, silently, on a schedule or into a forum topic isn't supported yet.
 
 ### Media
 
@@ -649,6 +847,7 @@ tg send --to me -m "Note to self"   # Saved Messages
 tg send --to -1001234567890 -m "Hi" # a chat ID as tg messages search prints it
 tg send --to me --file ./report.pdf --caption "Q3"
 tg send --to @username --file ./photo.jpg --force-document
+tg send --to me --file ./report.pdf --html --caption 'Launch: <a href="https://example.com/post">the post</a>'
 tg send --to me --markdown -m "$(cat report.md)"   # a rich message: headings, tables, lists
 tg send --to me --html -m "<h1>Report</h1><p>Sales doubled.</p>"
 ```
@@ -674,22 +873,25 @@ Choose `--markdown` or `--html` for headings, tables and other rich blocks. Tele
 the [Rich Markdown](https://core.telegram.org/bots/api#rich-markdown-style) or
 [Rich HTML](https://core.telegram.org/bots/api#rich-html-style) and enforces its
 [limits](https://core.telegram.org/bots/api#rich-message-limits). Both flags together,
-either flag with a file, or blank message text give `INVALID_ARGS` (exit 3). Captions are plain text.
+`--markdown` with a file, or blank message text give `INVALID_ARGS` (exit 3). With a file,
+`--html` formats the caption instead ([media.md](media.md#send-a-file)).
 
 Rich sending depends on the account and chat and may require Premium. A rich-message RPC refusal
 gives `TELEGRAM_ERROR` (exit 5) with its reason in `details.telegramError`, e.g.
 `RICH_MESSAGE_EMPTY` when the parsed markup has no content. The result of a successful send has
-`format` set to `markdown`, `html`, or `null` for plain text and files.
+`format` set to `markdown`, `html`, or `null` for plain text and plain captions.
 
 Cached reads and search use the returned blocks rendered as Markdown. If Telegram returns a short
 acknowledgement, they use the submitted source. If it returns only some blocks, they include
 only those blocks until a full message reaches the cache.
 
-`--file` sends one file: JPEG, PNG and WebP images up to 10 MB as a photo, anything else as a
-document under its file name (`--force-document` sends an image as a document too). `--caption`
-is its text. `--message` with `--file`, `--caption` or `--force-document` without it, a second
-`--file` (albums aren't supported yet), and a path that isn't a readable, non-empty file are
-`INVALID_ARGS` (exit 3), checked before any connection. The result adds
+`--file` sends one file: JPEG, PNG and WebP images up to 10 MB as a photo, an MP4 or MOV
+file as a video that plays in the chat, anything else as a document under its file name
+(`--force-document` sends an image or a video as a document too). `--caption` is its text,
+plain or, with `--html`, formatted (bold, italic, links, code). `--message` with `--file`,
+`--caption` or `--force-document` without it, a second `--file` (albums aren't supported yet),
+and a path that isn't a readable, non-empty file are `INVALID_ARGS` (exit 3), checked before
+any connection. The result adds
 `file: { name, mimeType, size, sentAs }` and `attachment`, whose `uniqueFileId` is the media
 cache folder `tg media download` saves the file in ([media.md](media.md#send-a-file)).
 
@@ -704,8 +906,9 @@ tg api users.getFullUser --id me
 
 Where the method takes a chat (InputPeer, InputUser or InputChannel), pass it as `tg send --to`
 takes it: `me`, `@username`, `+phone` or a marked ID. Required numbers you leave out are 0
-(`offsetId`, `maxId`, `hash`…), and a required `randomId` is random. Details:
-[API design](api-design.md#argument-types).
+(`offsetId`, `maxId`, `hash`…), and a required `randomId` is random. Write `bytes` as base64 and
+integers above 2^53 as strings. A value of the wrong type is `INVALID_ARGS` with its path, such as
+`location.fileReference`. Details: [API design](api-design.md#argument-types).
 
 Read-only mode lets only `get…`, `search…`, `resolve…` and `check…` methods through, and an
 allowlist turns `tg api` off ([below](#read-only-mode-and-allowed-chats)).
@@ -785,7 +988,7 @@ part counts the daemon's sync jobs and lists some of them:
   `error` for a cache that fails to open or to answer a query; its figures are then zero and
   the other accounts still report), `connection` (`{ status, last_error, last_catch_up }` from a live daemon, else `null`;
   `last_catch_up` is the daemon's last dialog pass after a reconnect or a wake, `{ at,
-  reason, offline_ms, chats }` with `reason` `reconnect`, `wake` or `new_client` and `chats`
+reason, offline_ms, chats }` with `reason` `reconnect`, `wake` or `new_client` and `chats`
   the chats it left to catch up, or `null` before the first), `sync`
   (`pending_jobs`, `running_jobs`, `failed_jobs`, `retrying_jobs`), `progress`
   (`chats_enabled`, `chats_history_complete`, `chats_history_pending`, `messages_cached`,
@@ -1054,6 +1257,55 @@ or `default`. `on` and `off` print the same object after the change, and fail wi
 `GENERAL_ERROR` when the data directory can't be written. What is sent and when:
 [configuration.md](configuration.md#usage-stats).
 
+### Feedback
+
+```bash
+tg feedback send "<what happened>" [--category friction|bug|feature|thanks|frustration] [--contact <how to reach you>] [--agent] [--key <uuid>]
+tg feedback agent status   # whether agents may send their own reports
+tg feedback agent on       # the user confirms with a typed yes; refused without a terminal
+tg feedback agent off      # take it back: agents get drafts again
+```
+
+`tg feedback` needs no credentials, no login and no daemon, and doesn't read `config.json`.
+`send` posts JSON to the maintainer's receiver, `https://www.sergeybaus.com/api/feedback`, with an
+`Idempotency-Key` header (a new UUID, or `--key`):
+
+```json
+{
+  "product": "telegram-sync-cli",
+  "message": "Couldn't find a date filter, so I exported the whole chat and filtered it myself",
+  "source": "human",
+  "category": "friction",
+  "version": "0.19.0"
+}
+```
+
+`source` is `human` for a report a person asked to send and `agent` with `--agent`. `category`
+and `contact` are sent only when given. A message longer than 4000 characters or a contact longer
+than 200 fails with `INVALID_ARGS` (exit 3) before anything is sent. The receiver also takes at
+most 10 reports in 10 minutes from one address; above that it answers 429. A 2xx answer with `{"id": "…"}` prints
+`{"accepted": true, "id": "…", "key": "…", "source": "human", "category": "friction"}`
+(`--format pretty` prints the receipt ID). Anything else exits non-zero with `details.key`, and
+`details.delivered` says what is known: `null` when the report may have been saved but no receipt
+came back, `false` when it was not saved.
+
+| Result                                        | Code                   | `delivered` | Exit | Retry                    |
+| --------------------------------------------- | ---------------------- | ----------- | ---- | ------------------------ |
+| no connection, timeout, 5xx, 2xx with no `id` | `NETWORK_ERROR`        | `null`      | 4    | `details.retry`          |
+| 408, 429                                      | `NETWORK_ERROR`        | `false`     | 4    | `details.retry`, later   |
+| other 4xx (`details.status`, `response`)      | `FEEDBACK_REJECTED`    | `false`     | 1    | no                       |
+| `--agent` while agents' reports are off       | `FEEDBACK_NOT_ALLOWED` | `false`     | 1    | no: show `details.draft` |
+
+`details.retry` is the same command with `--key <key>`, ready to run. The receiver keeps one
+report per key, so the retry of a report that was saved returns its receipt ID instead of a
+second report.
+`--agent` refuses `--contact` and the `thanks` and `frustration` categories: an agent's own
+report never speaks for the user. The permission lives in `<dataDir>/feedback.json`
+(`{"agentReports": true, "allowedAt": "…"}`); `agent on` asks for a typed `yes` and fails with `INVALID_ARGS` (exit 3) when stdin or stderr isn't
+a terminal. The question confirms the user's intent; it can't tell a person from a program that
+drives a terminal.
+`TELEGRAM_SYNC_CLI_FEEDBACK_URL` points `send` at another receiver, as the tests do.
+
 ## Read-only mode and allowed chats
 
 ```bash
@@ -1062,7 +1314,7 @@ TELEGRAM_SYNC_CLI_ALLOWED_CHATS=@teamchat tg chats list   # only @teamchat
 TELEGRAM_SYNC_CLI_ALLOWED_CHATS=@teamchat tg messages list --chat @alice   # CHAT_NOT_ALLOWED
 ```
 
-`readOnly` refuses `tg send`, `tg messages read`, `tg messages forward`, `tg api` methods that aren't `get…`,
+`readOnly` refuses `tg send`, `tg messages read`, `edit`, `delete` and `forward`, `tg api` methods that aren't `get…`,
 `search…`, `resolve…` or `check…`, and `tg auth login`, `login-qr` and `logout` with
 `READ_ONLY`. `allowedChats` makes commands that name a chat refuse others with
 `CHAT_NOT_ALLOWED`, makes `tg chats list`, `tg chats search`, `tg messages search`, `wait`,

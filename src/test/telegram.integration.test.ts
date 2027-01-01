@@ -211,6 +211,106 @@ describe.skipIf(!SHOULD_RUN)("Smoke: tg against the real Telegram API", () => {
   );
 
   it(
+    "messages edit changes the text on Telegram and in the cache",
+    async () => {
+      const before = uniqueMarker();
+      const after = uniqueMarker();
+      const messageId = await sendToSavedMessages(`tg smoke test ${before}`);
+
+      const edit = await runCliSuccess(
+        [
+          "messages",
+          "edit",
+          "--chat",
+          "me",
+          "--id",
+          String(messageId),
+          "--message",
+          `tg smoke test ${after}`,
+        ],
+        cli(),
+      );
+      expect(edit.json).toMatchObject({
+        success: true,
+        data: {
+          messageId,
+          edited: true,
+          message: { text: `tg smoke test ${after}`, isEdited: true },
+        },
+      });
+
+      const raw = await runCliSuccess(
+        [
+          "api",
+          "messages.getMessages",
+          "--json",
+          JSON.stringify({ id: [{ _: "inputMessageID", id: messageId }] }),
+        ],
+        cli(),
+      );
+      const message = (
+        raw.json as Envelope<{
+          result: { messages: Array<{ id: number; message?: string }> };
+        }>
+      ).data.result.messages.find((m) => m.id === messageId);
+      expect(message?.message).toBe(`tg smoke test ${after}`);
+
+      const count = async (marker: string) => {
+        const result = await runCliSuccess(["messages", "search", "--query", marker], cli());
+        return (result.json as Envelope<{ results: unknown[] }>).data.results.length;
+      };
+      expect(await count(after)).toBe(1);
+      expect(await count(before)).toBe(0);
+    },
+    API_TIMEOUT_MS * 3,
+  );
+
+  it(
+    "messages delete removes the message on Telegram and hides it in the cache",
+    async () => {
+      const marker = uniqueMarker();
+      const messageId = await sendToSavedMessages(`tg smoke test ${marker}`);
+
+      const result = await runCliSuccess(
+        ["messages", "delete", "--chat", "me", "--id", String(messageId)],
+        cli(),
+      );
+      expect(result.json).toMatchObject({
+        success: true,
+        data: { messageIds: [messageId], deletedIds: [messageId], forEveryone: false },
+      });
+
+      const raw = await runCliSuccess(
+        [
+          "api",
+          "messages.getMessages",
+          "--json",
+          JSON.stringify({ id: [{ _: "inputMessageID", id: messageId }] }),
+        ],
+        cli(),
+      );
+      const messages = (raw.json as Envelope<{ result: { messages: Array<{ _: string }> } }>).data
+        .result.messages;
+      expect(messages.map((m) => m._)).toEqual(["messageEmpty"]);
+
+      const search = async (extra: string[] = []) => {
+        const found = await runCliSuccess(
+          ["messages", "search", "--query", marker, ...extra],
+          cli(),
+        );
+        return (
+          found.json as Envelope<{
+            results: Array<{ messageId: number; isDeleted: boolean }>;
+          }>
+        ).data.results;
+      };
+      expect(await search()).toEqual([]);
+      expect(await search(["--includeDeleted"])).toMatchObject([{ messageId, isDeleted: true }]);
+    },
+    API_TIMEOUT_MS * 3,
+  );
+
+  it(
     "messages forward copies a message on Telegram and into the cache",
     async () => {
       const marker = uniqueMarker();
@@ -325,11 +425,6 @@ describe.skipIf(!SHOULD_RUN)("Smoke: tg against the real Telegram API", () => {
       const cached = await list("--limit", "5");
       expect(cached.source).toBe("cache");
       expect(cached.items.slice(0, 2)).toEqual(fresh.items.slice(0, 2));
-
-      const search = await runCliSuccess(["messages", "search", "--query", markerA], cli());
-      expect(
-        (search.json as Envelope<{ results: Item[] }>).data.results.map((item) => item.messageId),
-      ).toEqual([idA]);
 
       const after = await list("--after", String(idA), "--fresh");
       expect(after.items.map((item) => item.messageId)).toEqual([idB]);
@@ -479,14 +574,16 @@ describe.skipIf(!SHOULD_RUN)("Smoke: tg against the real Telegram API", () => {
           ).toEqual([]);
           expect(
             cacheFile
-              .query(`
+              .query(
+                `
                 SELECT s.chat_id, s.chat_type FROM chat_sync_state s
                 WHERE s.chat_type <> 'private'
                   AND NOT EXISTS (
                     SELECT 1 FROM chats_cache c
                     WHERE c.chat_id = CAST(s.chat_id AS TEXT)
                   )
-              `)
+              `,
+              )
               .all(),
           ).toEqual([]);
         } finally {

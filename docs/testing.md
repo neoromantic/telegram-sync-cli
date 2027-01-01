@@ -110,7 +110,7 @@ what was called.
 
 `no-test-doubles` from `@interfere/landmines` 0.1.0 doesn't see `bun:test` doubles yet; an
 upstream proposal teaches it to ([interfere-inc/landmines#14](https://github.com/interfere-inc/landmines/pull/14)).
-Once that lands, the Telegram client fakes above need an explicit override in `.oxlintrc.json`.
+Once that lands, the Telegram client fakes above need an explicit override in `bunfig.toml`.
 
 **Lint rules for tests**: `bun run lint` runs the landmines testing rules on every test file.
 
@@ -125,7 +125,7 @@ Once that lands, the Telegram client fakes above need an explicit override in `.
   output from a spawned CLI. No fixed `Bun.sleep()`.
 - No raised per-test timeouts and no retries. `bun run test:e2e` gives every e2e test 30
   seconds. The few tests that can't do without a fixed wait or a raised timeout are listed with
-  their count in `.oxlintrc.json`.
+  their count in `bunfig.toml`.
 
 ### Core Unit Test Files
 
@@ -169,7 +169,8 @@ request's peer).
 - `account-selector.test.ts` — `--account` as an ID, an @username or a label, and the errors
 - `api-request.test.ts` — `buildApiRequest`, typed by the TL schema: chats as InputPeer,
   InputUser, InputChannel and vectors of them, resolved from the cache or Telegram; longs as
-  Long; the zeros, random ID and empty offset peer of required arguments left out; unknown
+  Long and base64 as bytes, also inside objects and vectors and as `tg api` prints them; the path
+  and type in the error for a wrong value; the zeros, random ID and empty offset peer of required arguments left out; unknown
   methods as given
 - `args.test.ts` — which `tg api` flags take the next argument as their value: a method
   argument after the method, followed by a value or a negative number; not `--name=value`,
@@ -267,7 +268,6 @@ is for tests only.
 
 ### E2E Files
 
-- `help.e2e.test.ts` — the usage without a command, an invalid command
 - `format.e2e.test.ts` — `-f pretty`, `--format quiet` and `--quiet`
 - `accounts.e2e.test.ts` — `list`, `switch`, `remove`, `info`
 - `config.e2e.test.ts` — `tg config path`, `get` and `set`; `tg config` repairs an invalid
@@ -432,10 +432,12 @@ By default fixtures are stored under:
 `.github/workflows/ci.yml` runs on every push to `main`, on pull requests and weekly:
 
 - `build` calls devkit's `ci-bun.yml`. It runs `bun run check` (formatting, lint, types and
-  Knip), builds tg, and runs the unit and E2E suites. The `pack` step installs the npm tarball
-  in a clean project and runs the installed `tg --help` and `tg --version` without credentials.
-- `hygiene` — devkit's `hygiene.yml`: actionlint, zizmor, gitleaks and a privacy scan of added
-  lines.
+  Knip), builds tg, and runs the unit suite. The `pack` step installs the npm tarball in a
+  clean project and runs the installed `tg --help` and `tg --version` without credentials.
+- `e2e` runs the E2E suite in two shards on separate runners, beside `build`: the suite is limited
+  by the CPU. `test-timings.json` balances the shards, so refresh it after big test changes.
+- `hygiene` — devkit's `hygiene.yml`: actionlint, zizmor, gitleaks, a privacy scan of added
+  lines and the toolchain check (only `bun fmt` and `bun lint`, Bun version pinned).
 - `binary` compiles the standalone executable and runs `./dist/tg --help` and
   `./dist/tg --version` with an empty home directory and no Telegram credentials.
 - `latest-deps` — weekly (Monday) and on manual runs: `bun update` within the declared ranges,

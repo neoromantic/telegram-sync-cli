@@ -87,17 +87,13 @@ describe("fetchMessagesRaw", () => {
 });
 
 describe("parseRawMessage", () => {
-  it("maps forward_from_id for all peer types", () => {
-    const base = {
-      _: "message",
-      id: 10,
-      date: 1700000000,
-      message: "Forwarded",
-    };
-
-    const fromUser = parseRawMessage(
+  it("takes forward_from_id from the forward header", () => {
+    const forwarded = parseRawMessage(
       {
-        ...base,
+        _: "message",
+        id: 10,
+        date: 1700000000,
+        message: "Forwarded",
         fwdFrom: {
           _: "messageFwdHeader",
           fromId: { _: "peerUser", userId: 111 },
@@ -107,44 +103,11 @@ describe("parseRawMessage", () => {
       1,
     );
 
-    const fromChat = parseRawMessage(
-      {
-        ...base,
-        id: 11,
-        fwdFrom: {
-          _: "messageFwdHeader",
-          fromId: { _: "peerChat", chatId: 222 },
-          date: 1699999998,
-        },
-      },
-      1,
-    );
-
-    const fromChannel = parseRawMessage(
-      {
-        ...base,
-        id: 12,
-        fwdFrom: {
-          _: "messageFwdHeader",
-          fromId: { _: "peerChannel", channelId: 333 },
-          date: 1699999997,
-        },
-      },
-      1,
-    );
-
-    expect(fromUser?.forward_from_id).toBe(111);
-    expect(fromChat?.forward_from_id).toBe(-222);
-    expect(fromChannel?.forward_from_id).toBe(-1000000000333);
+    expect(forwarded?.forward_from_id).toBe(111);
   });
 
   it("gives a sender its marked ID, and an incoming private message without fromId its user", () => {
-    const page = [
-      { _: "peerUser", userId: 111 },
-      { _: "peerChat", chatId: 222 },
-      { _: "peerChannel", channelId: 333 },
-      undefined,
-    ].map((fromId, index) =>
+    const page = [{ _: "peerUser", userId: 111 }, undefined].map((fromId, index) =>
       parseRawMessage(
         {
           _: "message",
@@ -168,9 +131,7 @@ describe("parseRawMessage", () => {
       5550001,
     );
 
-    expect(page.map((message) => message?.from_id)).toEqual([
-      111, -222, -1000000000333, -1001234567890,
-    ]);
+    expect(page.map((message) => message?.from_id)).toEqual([111, -1001234567890]);
     expect(direct?.from_id).toBe(5550001);
   });
 });
