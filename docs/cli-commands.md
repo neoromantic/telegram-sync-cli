@@ -939,8 +939,9 @@ takes it: `me`, `@username`, `+phone` or a marked ID. Required numbers you leave
 integers above 2^53 as strings. A value of the wrong type is `INVALID_ARGS` with its path, such as
 `location.fileReference`. Details: [API design](api-design.md#argument-types).
 
-Read-only mode lets only `get…`, `search…`, `resolve…` and `check…` methods through, and an
-allowlist turns `tg api` off ([below](#read-only-mode-and-allowed-chats)).
+Read-only mode lets only `get…`, `search…`, `resolve…` and `check…` methods through. With an
+allowlist a request runs only when it names at least one chat and all it names are in the list
+([allowed chats](configuration.md#read-only-mode-and-allowed-chats)).
 
 ### Daemon / Status / SQL
 
@@ -1347,7 +1348,7 @@ TELEGRAM_SYNC_CLI_ALLOWED_CHATS=@teamchat tg messages list --chat @alice   # CHA
 `search…`, `resolve…` or `check…`, and `tg auth login`, `login-qr` and `logout` with
 `READ_ONLY`. `allowedChats` makes commands that name a chat refuse others with
 `CHAT_NOT_ALLOWED`, makes `tg chats list`, `tg chats search`, `tg messages search`, `wait`,
-`watch` and `unread` show only allowed chats, and turns `tg sql` and `tg api` off. Contacts commands aren't limited. Both are guards against mistakes, not a security
+`watch` and `unread` show only allowed chats, lets `tg api` run only a request whose every chat is in the list and that names at least one, and turns `tg sql` off. Contacts commands aren't limited. Both are guards against mistakes, not a security
 boundary; keys, variables and the full list: [configuration.md](configuration.md#read-only-mode-and-allowed-chats).
 
 ## Output Shape

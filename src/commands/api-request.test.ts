@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, mock } from "bun:test";
 import type { TelegramClient } from "@mtcute/bun";
 import Long from "long";
 
-import { buildApiRequest } from "./api";
+import { buildApiRequest, requestChats } from "./api";
 import { createDmLookup, resolvePeer } from "./send/peer-resolver";
 import { createChatsCache } from "../db/chats-cache";
 import { createUsersCache } from "../db/users-cache";
@@ -256,6 +256,65 @@ describe("buildApiRequest", () => {
     ["messages.sendMessage", { peer: true, message: "Hi" }, "peer: expected InputPeer: a chat or"],
   ])("%s refuses %j", async (method, params, message) => {
     await expect(build(method, params)).rejects.toThrow(`Invalid argument ${message}`);
+  });
+
+  const TEAM = { _: "inputPeerChannel", channelId: 1234567890, accessHash: "1" };
+
+  it.each([
+    ["messages.getHistory", { peer: "me" }, [999]],
+    ["channels.getMessages", { channel: -1001234567890, id: [] }, [-1001234567890]],
+    ["messages.forwardMessages", { fromPeer: TEAM, toPeer: "@alice" }, [-1001234567890, 1001]],
+    ["messages.getFullChat", { chatId: 4242 }, [-4242]],
+    [
+      "messages.sendMessage",
+      {
+        peer: "me",
+        message: "Hi",
+        replyTo: { _: "inputReplyToMessage", replyToMsgId: 7, replyToPeerId: "@alice" },
+        entities: [{ _: "messageEntityMentionName", offset: 0, length: 2, userId: 55 }],
+      },
+      [999, 1001, 55],
+    ],
+    [
+      "account.setPrivacy",
+      {
+        key: { _: "inputPrivacyKeyStatusTimestamp" },
+        rules: [
+          { _: "inputPrivacyValueAllowUsers", users: ["@alice"] },
+          { _: "inputPrivacyValueAllowChatParticipants", chats: [4242] },
+        ],
+      },
+      [1001, -4242],
+    ],
+    [
+      "messages.getChatInviteImporters",
+      { peer: TEAM, offsetUser: { _: "inputUserEmpty" } },
+      [-1001234567890],
+    ],
+  ])("requestChats finds every chat of %s %j", async (method, params, chats) => {
+    const found = await requestChats(await build(method, params), 999);
+    expect([...(found ?? [])].sort()).toEqual([...chats].sort());
+  });
+
+  it.each([
+    ["help.getConfig", {}],
+    ["messages.getMessages", { id: [] }],
+    ["messages.getDialogs", { offsetPeer: "me" }],
+    ["messages.getDialogs", { peer: { _: "inputPeerSelf" } }],
+    ["messages.search", { peer: { _: "inputPeerEmpty" }, fromId: "me", q: "hello" }],
+    [
+      "messages.getPeerDialogs",
+      {
+        peers: [
+          { _: "inputDialogPeer", peer: "me" },
+          { _: "inputDialogPeerFolder", folderId: 1 },
+        ],
+      },
+    ],
+    ["messages.getChats", { id: [4242] }],
+    ["messages.noSuchMethod", { peer: { _: "inputPeerSelf" } }],
+  ])("requestChats finds nothing that limits %s %j", async (method, params) => {
+    expect(await requestChats(await build(method, params), 999)).toBe(null);
   });
 
   it("sends a method the schema does not know as given", async () => {
