@@ -82,7 +82,7 @@ tg feedback send "Found no date filter in the help, so I exported the whole chat
 
 ## Any other Telegram method
 
-`tg api <method>` calls any MTProto method by its MTProto name (`messages.getHistory`, not a Bot API name), with camelCase arguments. Chats go as `me`, `@username` or an ID; required numbers you leave out are 0, and a required `randomId` gets a new random value. Write `bytes` as base64 and integers above 2^53 as strings.
+`tg api <method>` calls any MTProto method by its MTProto name (`messages.getHistory`, not a Bot API name), with camelCase arguments. Chats go as `me`, `@username` or an ID; required numbers you leave out are 0, and a required `randomId` gets a new random value. Write `bytes` as base64 and integers above 2^53 as strings. While the user has an `allowedChats` list, a request must name at least one chat, and every chat and person it names must be in the list; anything else is `CHAT_NOT_ALLOWED`.
 
 ```bash
 tg api messages.getHistory --peer @climbclub_example --limit 5

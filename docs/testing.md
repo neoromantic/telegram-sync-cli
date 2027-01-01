@@ -291,8 +291,8 @@ is for tests only.
   `max_id` for every peer type
 - `access.e2e.test.ts` — read-only mode and `allowedChats`: every write command of the command
   tree refused with `READ_ONLY`, every chat-scoped one with `CHAT_NOT_ALLOWED` for an outside
-  chat, cross-chat lists and `wait` without `--chat` limited to the allowed chats, `tg sql` and
-  `tg api` off with a list, and the env vars replacing `config.json`
+  chat, cross-chat lists and `wait` without `--chat` limited to the allowed chats, `tg sql`
+  off with a list, `tg api` limited to requests for allowed chats, and the env vars replacing `config.json`
 - `chats-sync.e2e.test.ts` — `tg chats sync` against a seeded cache, without credentials
 - `media.e2e.test.ts` — `tg media download` cache hits without credentials (`--out` to a
   directory, a file and stdout, `FILE_EXISTS` and `--overwrite`, `--thumb`), a file the cache

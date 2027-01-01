@@ -38,7 +38,8 @@ const CHAT: CommandAccess = { chatArgs: ["chat"] };
  * missing here fails at start (guardCommands) and in access.test.ts.
  * Contacts, `tg user` and `tg me` read people, not chats, so allowedChats
  * doesn't limit them; `tg status` shows counts and chat IDs, no titles or
- * messages.
+ * messages. `tg api` checks the chats of its request itself, once they are
+ * resolved.
  */
 export const COMMAND_ACCESS: Record<string, CommandAccess> = {
   "auth login": { write: true },
@@ -85,7 +86,6 @@ export const COMMAND_ACCESS: Record<string, CommandAccess> = {
   "media transcribe": CHAT,
   api: {
     write: (args) => !isReadMethod(String(args.method ?? "")),
-    unscopable: true,
   },
   me: LOCAL,
   user: LOCAL,
@@ -254,7 +254,7 @@ async function resolveAllowed(entries: string[], resolve: Resolve) {
   return ids;
 }
 
-const ALLOWED_SUGGESTION =
+export const ALLOWED_SUGGESTION =
   "Only the chats in allowedChats (config.json or TELEGRAM_SYNC_CLI_ALLOWED_CHATS) can be used; tg status lists them";
 
 async function checkChatAllowed(input: string, allowed: string[], resolve: Resolve) {
@@ -278,16 +278,17 @@ async function checkChatAllowed(input: string, allowed: string[], resolve: Resol
 }
 
 /**
- * For a command that reads across chats: the marked IDs of allowedChats,
- * or null when every chat is allowed. `cacheOnly` resolves them from the
- * cache alone, without a Telegram connection.
+ * For a command that reads across chats, and for `tg api`: the marked IDs of
+ * allowedChats, or null when every chat is allowed. `cacheOnly` resolves them
+ * from the cache alone, without a Telegram connection; `write` resolves every
+ * @name through Telegram.
  */
-export async function allowedChatIds(accountId: number, { cacheOnly = false } = {}) {
+export async function allowedChatIds(accountId: number, { cacheOnly = false, write = false } = {}) {
   const { allowedChats } = await readAccessSettings();
   if (allowedChats === null) return null;
   const deps = openHistory(accountId, "cli:allowed-chats");
   try {
-    return await resolveAllowed(allowedChats, chatResolver(deps, { write: false, cacheOnly }));
+    return await resolveAllowed(allowedChats, chatResolver(deps, { write, cacheOnly }));
   } catch (err) {
     reportHistoryError(err, "resolve allowedChats");
   }

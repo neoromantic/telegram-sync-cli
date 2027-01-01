@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `tg api` works while `allowedChats` is set, for a request that names at least one chat when every
+  chat and person it names is in the list (#241). Until now the list turned the command off. Every
+  other request is still `CHAT_NOT_ALLOWED`, with `method` and, for a chat outside the list, its
+  `id` in `details`: a chat outside the list at any depth, a method that names no chat
+  (`help.getConfig`, `messages.getDialogs`), an empty peer or a folder. The check reads the
+  request, not the answer ([allowed chats](docs/configuration.md#read-only-mode-and-allowed-chats)).
+
 ## [0.20.0] - 2027-01-02
 
 ### Added

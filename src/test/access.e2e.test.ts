@@ -343,16 +343,52 @@ describe("E2E: read-only mode and allowedChats", () => {
       }
     });
 
-    it("refuses tg sql and tg api while the list is set", async () => {
+    it("refuses tg sql while the list is set", async () => {
+      const { json } = await refusal(["sql", "--query", "SELECT 1"], ALLOWED);
+      expect(json.error).toMatchObject({
+        code: "CHAT_NOT_ALLOWED",
+        details: { command: "sql" },
+      });
+    });
+
+    it("tg api runs when every chat of the request is in the list", async () => {
       for (const args of [
-        ["sql", "--query", "SELECT 1"],
-        ["api", "help.getConfig"],
+        ["messages.getHistory", "--peer", "@teamchat", "--limit", "1"],
+        ["messages.getHistory", "--peer", String(SELF_ID), "--limit", "1"],
+        [
+          "messages.forwardMessages",
+          "--json",
+          '{"fromPeer":"@teamchat","toPeer":"me","id":[1],"randomId":["5"]}',
+        ],
       ]) {
-        const { json } = await refusal(args, ALLOWED);
-        expect(json.error).toMatchObject({
-          code: "CHAT_NOT_ALLOWED",
-          details: { command: args[0] },
+        const result = await runCli(["api", ...args], {
+          ...options(ALLOWED),
+          entry: FAKE_CLIENT_CLI,
         });
+        expect(result.exitCode).toBe(0);
+      }
+    });
+
+    it("tg api refuses a chat outside the list and a request without a chat", async () => {
+      for (const [args, id] of [
+        [["messages.getHistory", "--peer", "@alice"], ALICE_ID],
+        [["messages.sendMessage", "--peer", String(CLUB_ID), "--message", "hi"], CLUB_ID],
+        [["messages.forwardMessages", "--fromPeer", "me", "--toPeer", "@alice"], ALICE_ID],
+        [["help.getConfig"], undefined],
+        [["messages.getDialogs", "--limit", "5"], undefined],
+      ] as const) {
+        const result = await runCli(["api", ...args], {
+          ...options(ALLOWED),
+          entry: FAKE_CLIENT_CLI,
+        });
+        const { error } = result.json as ErrorJson;
+        expect(error.code).toBe("CHAT_NOT_ALLOWED");
+        expect(error.details).toEqual({
+          command: "api",
+          method: args[0],
+          ...(id !== undefined && { id }),
+        });
+        expect(result.exitCode).toBe(1);
       }
     });
 

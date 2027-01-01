@@ -32,8 +32,9 @@ its Telegram connection before it exits.
 
 In [read-only mode](configuration.md#read-only-mode-and-allowed-chats) only methods named
 `get…`, `search…`, `resolve…` or `check…` after the namespace run; others fail with `READ_ONLY`
-before connecting. While `allowedChats` is set, `tg api` fails with `CHAT_NOT_ALLOWED`: a raw
-call can name any chat.
+before connecting. While `allowedChats` is set, a request runs only when it names at least one
+chat and every chat and person it names is in the list; others fail with `CHAT_NOT_ALLOWED`
+before the call.
 
 This maps directly to mtcute's `client.call()`:
 
@@ -427,8 +428,9 @@ codes, both exit 1, checked before the command connects:
 - `READ_ONLY`: read-only mode is on and the command changes something on Telegram;
   `details: { command }`, plus `method` for `tg api`.
 - `CHAT_NOT_ALLOWED`: the chat is not in `allowedChats`, `details: { chat, id }` (as given, and
-  its marked ID); or the command is `tg sql` or `tg api`, which can't be limited to chats,
-  `details: { command }`.
+  its marked ID). For `tg api`, `details: { command, method, id }`, without `id` when the
+  request isn't limited to chats it names. `tg sql` can't be limited to chats and always fails
+  while a list is set, `details: { command }`.
 
 [`tg feedback send`](cli-commands.md#feedback) adds two codes, both exit 1: `FEEDBACK_REJECTED`
 when the receiver refuses the report with a 4xx (`details: { delivered: false, key, status,

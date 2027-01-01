@@ -1,7 +1,8 @@
 import type { TelegramClient, tl } from "@mtcute/bun";
 import { defineCommand } from "citty";
 
-import { isReadMethod } from "./access";
+import { ALLOWED_SUGGESTION, allowedChatIds, isReadMethod } from "./access";
+import { accountsDb } from "../db";
 import { createChatsCache } from "../db/chats-cache";
 import { createUsersCache } from "../db/users-cache";
 import { getClientForAccount } from "../services/telegram";
@@ -11,6 +12,7 @@ import { ACCOUNT_SELECTOR_DESCRIPTION } from "../utils/account-selector";
 import { mergeArgs, spacedFlagValues } from "../utils/args";
 import { toLong } from "../utils/long";
 import { error, raw, success } from "../utils/output";
+import { toMarkedPeerId } from "../utils/telegram-peer-ids";
 import {
   reportConfigOrRateLimitError,
   wrapClientCallWithRateLimits,
@@ -21,6 +23,7 @@ import {
   InvalidPeerError,
   resolvePeer,
 } from "./send/peer-resolver";
+import { resolveSelfId } from "./send/sent-message-cache";
 
 const TRANSIENT_TELEGRAM_CODES: ReadonlySet<unknown> = new Set([500, -503]);
 
@@ -120,6 +123,7 @@ export const apiCommand = defineCommand({
         });
         return peer.inputPeer;
       });
+      await checkRequestChats(apiClient, account.id, request);
       const result = await client.call(request);
       await closeClient(client);
 
@@ -306,6 +310,78 @@ export async function buildApiRequest(
     if (zero !== undefined) request[fieldName(arg)] = zero;
   }
   return request as unknown as tl.RpcMethod;
+}
+
+const ID_FIELDS: Record<string, Parameters<typeof toMarkedPeerId>[1]> = {
+  user_id: "private",
+  chat_id: "group",
+  chats: "group",
+  channel_id: "channel",
+};
+
+const SELF_INPUTS = new Set(["inputPeerSelf", "inputUserSelf"]);
+
+const OPEN_INPUTS = new Set([
+  "inputPeerEmpty",
+  "inputUserEmpty",
+  "inputChannelEmpty",
+  "inputDialogPeerFolder",
+]);
+
+/**
+ * The marked IDs of the chats and people a typed request names, at any depth
+ * of the TL schema, or null when nothing limits it to them: it names none, or
+ * has an empty peer (every chat in messages.search) or a folder. An offset
+ * peer or user is a place in a list, not a chat the request is about, and a
+ * field the schema doesn't know never reaches Telegram, so neither counts.
+ */
+export async function requestChats(request: tl.RpcMethod, selfId: number) {
+  const { default: schema } = await import("@mtcute/core/tl/api-schema.json");
+  const entries = schema.e as TlEntry[];
+  const chats = new Set<number>();
+  let open = false;
+
+  function collect(kind: TlEntry["kind"], fields: Record<string, unknown>) {
+    const name = String(fields._);
+    if (SELF_INPUTS.has(name)) chats.add(selfId);
+    if (OPEN_INPUTS.has(name)) open = true;
+    const entry = entries.find((e) => e.kind === kind && e.name === name);
+    for (const arg of entry?.arguments ?? []) {
+      if (arg.name.startsWith("offset_")) continue;
+      const idType = arg.type === "int53" ? ID_FIELDS[arg.name] : undefined;
+      for (const value of [fields[fieldName(arg)]].flat()) {
+        if (idType && typeof value === "number") chats.add(toMarkedPeerId(value, idType));
+        if (isObject(value)) collect("class", value);
+      }
+    }
+  }
+
+  collect("method", { ...request });
+  return open || chats.size === 0 ? null : chats;
+}
+
+async function checkRequestChats(client: TelegramClient, accountId: number, request: tl.RpcMethod) {
+  const method = request._;
+  const allowed = await allowedChatIds(accountId, { write: !isReadMethod(method) });
+  if (allowed === null) return;
+  const chats = await requestChats(request, await resolveSelfId(client, accountId, accountsDb));
+  if (chats === null) {
+    error(
+      ErrorCodes.CHAT_NOT_ALLOWED,
+      `This ${method} request isn't limited to chats it names, so it is refused while allowedChats is set`,
+      { command: "api", method },
+      "Name a chat from allowedChats in the request, or use tg chats, tg messages and tg media, which keep to allowedChats",
+    );
+  }
+  const outside = [...chats].find((id) => !allowed.has(id));
+  if (outside !== undefined) {
+    error(
+      ErrorCodes.CHAT_NOT_ALLOWED,
+      `${method} names ${outside}, which is not in allowedChats`,
+      { command: "api", method, id: outside },
+      ALLOWED_SUGGESTION,
+    );
+  }
 }
 
 function fieldName({ name }: TlArgument) {
