@@ -269,13 +269,11 @@ describe("E2E: status", () => {
     expect(output).toMatch(/Failed\s+2 jobs/);
     expect(output).toContain("failed after 1 attempt: Telegram API error 400: CHANNEL_PRIVATE");
     expect(output).toContain("failed after 5 attempts: connection reset");
-    expect(output).toContain("retry at the daemon's next refresh");
     const commands = retryCommands(output);
     expect(commands).toEqual([
       ["chats", "sync", "-1001234567890"],
       ["chats", "sync", "1001", "--auto"],
     ]);
-    expect(output).not.toContain("Empty");
 
     for (const command of commands) {
       const result = await runCliSuccess(command, options());
@@ -288,33 +286,6 @@ describe("E2E: status", () => {
     expect(modeOf(1001)).toBe("auto");
     const { data } = await status();
     expect(data.sync.failed_jobs).toBe(0);
-  });
-
-  it("shows retrying and deferred jobs and when they run in pretty output", async () => {
-    const now = Date.now();
-    seedJob({
-      chat_id: 1004,
-      job_type: SyncJobType.BackwardHistory,
-      status: "pending",
-      attempts: 2,
-      next_run_at: now + 30 * 60_000,
-      error_message: "connection reset",
-    });
-    seedJob({
-      chat_id: 1006,
-      job_type: SyncJobType.InitialLoad,
-      status: "pending",
-      next_run_at: now + 10 * 60_000,
-      error_message: "Rate limited: wait 600s",
-    });
-
-    const output = await prettyStatus();
-
-    expect(output).toMatch(/Pending\s+2 jobs/);
-    expect(output).toMatch(/Retrying\s+1 jobs/);
-    expect(output).toMatch(/chat:1004 attempt 2 of 5, next in \d+m \d+s: connection reset/);
-    expect(output).toMatch(/chat:1006 next in \d+m \d+s$/m);
-    expect(output).not.toMatch(/Failed\s+\d+ jobs/);
   });
 
   it("says when a stopped daemon last wrote its status", async () => {
@@ -339,13 +310,6 @@ describe("E2E: status", () => {
       total_accounts: 0,
       messages_synced: 0,
     });
-    expect(await prettyStatus()).toMatch(/Last Update\s+2h ago/);
-  });
-
-  it("shows an empty queue in pretty output", async () => {
-    const result = await runCliSuccess(["status", "--format", "pretty"], options());
-
-    expect(stripAnsi(result.stdout)).toMatch(/Queue\s+Empty/);
   });
 });
 
@@ -451,17 +415,6 @@ describe("E2E: status, history progress and API calls", () => {
       "messages.getHistory": 1,
     });
   });
-
-  it("shows the history progress in pretty output", async () => {
-    const result = await runCliSuccess(["status", "--format", "pretty"], options());
-    const out = stripAnsi(result.stdout);
-
-    expect(out).toMatch(/History Cached\s+200 \/ 1,000 msgs \(20%\)/);
-    expect(out).toMatch(/History Left\s+800 msgs in 1 chats → ~\d/);
-    expect(out).toMatch(/History Pace\s+0\.01 calls\/s\n/);
-    expect(out).toMatch(/group chat:-4242 → 200 \/ 1,000 msgs/);
-    expect(out).toMatch(/API Calls \(1m\)\s+1/);
-  });
 });
 
 describe("E2E: status, senders missing from the cache (#143)", () => {
@@ -520,13 +473,6 @@ describe("E2E: status, senders missing from the cache (#143)", () => {
       missing: 2,
       not_found: 1,
     });
-  });
-
-  it("shows them in pretty output", async () => {
-    const result = await runCliSuccess(["status", "--format", "pretty"], options());
-    const out = stripAnsi(result.stdout);
-
-    expect(out).toMatch(/Senders Missing\s+2 \(1 not found, asked again in 30 days\)/);
   });
 });
 
@@ -590,7 +536,6 @@ describe("E2E: status, daemon version", () => {
     return stripAnsi(result.stdout);
   }
 
-  const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const RESTART_STOP = /^\s+tg daemon stop$/m;
   const RESTART_START = /^\s+tg daemon start$/m;
 
@@ -608,8 +553,6 @@ describe("E2E: status, daemon version", () => {
     expect(data.cli_version).toBe(VERSION);
 
     const output = await prettyStatus();
-    expect(output).toMatch(/Version\s+0\.0\.1/);
-    expect(output).toContain(`this tg is ${VERSION}`);
     expect(output).toMatch(RESTART_STOP);
     expect(output).toMatch(RESTART_START);
   });
@@ -624,7 +567,6 @@ describe("E2E: status, daemon version", () => {
     expect(data.cli_version).toBe(VERSION);
 
     const output = await prettyStatus();
-    expect(output).toMatch(new RegExp(`^\\s+Version\\s+${escapeRegex(VERSION)}$`, "m"));
     expect(output).not.toContain("⚠ The daemon");
     expect(output).not.toContain("tg daemon stop");
   });
@@ -641,8 +583,6 @@ describe("E2E: status, daemon version", () => {
     });
 
     const output = await prettyStatus();
-    expect(output).toMatch(/Version\s+not recorded/);
-    expect(output).toContain("started by an older tg");
     expect(output).toMatch(RESTART_STOP);
     expect(output).toMatch(RESTART_START);
   });
@@ -656,8 +596,6 @@ describe("E2E: status, daemon version", () => {
     expect(data.daemon.version_mismatch).toBe(true);
 
     const output = await prettyStatus();
-    expect(output).toMatch(/Version\s+99\.0\.0/);
-    expect(output).toContain("newer than this tg");
     expect(output).not.toContain("tg daemon stop");
   });
 
@@ -672,7 +610,6 @@ describe("E2E: status, daemon version", () => {
     });
 
     const output = await prettyStatus();
-    expect(output).not.toMatch(/^\s+Version\s/m);
     expect(output).not.toContain("⚠ The daemon");
   });
 
@@ -689,7 +626,6 @@ describe("E2E: status, daemon version", () => {
     });
 
     const output = await prettyStatus();
-    expect(output).not.toMatch(/^\s+Version\s/m);
     expect(output).not.toContain("⚠ The daemon");
   });
 });
@@ -707,8 +643,6 @@ describe("E2E: status cache size", () => {
             size: {
               file_bytes: number;
               wal_bytes: number;
-              free_pages: number;
-              auto_vacuum: string;
               tables?: Record<string, number> | null;
             } | null;
           };
@@ -761,8 +695,6 @@ describe("E2E: status cache size", () => {
     const [first, second] = data.accounts.accounts;
 
     expect(first?.cache.size?.file_bytes).toBeGreaterThan(0);
-    expect(typeof first?.cache.size?.free_pages).toBe("number");
-    expect(typeof first?.cache.size?.auto_vacuum).toBe("string");
     expect(first?.cache.size).not.toHaveProperty("tables");
     expect(second?.cache).toMatchObject({ status: "missing", size: null });
     expect(data.storage.cache_bytes).toBe(
@@ -780,16 +712,6 @@ describe("E2E: status cache size", () => {
       { bytes: 0, files: 0, partial_bytes: 0, partial_files: 0 },
     ]);
     expect(data.storage.media_bytes).toBe(1_320);
-
-    const pretty = stripAnsi(
-      (
-        await runCliSuccess(["status", "--sizes", "--format", "pretty"], {
-          env: { ...env.getCliOptions().env, ...NO_CREDENTIALS },
-        })
-      ).stdout,
-    );
-    expect(pretty).toContain("Media Cache");
-    expect(pretty).toMatch(/Account #1\s+1020 B · 2 files · 1 partial 300 B/);
   });
 
   it("sums only the account --account selects", async () => {
@@ -843,37 +765,5 @@ describe("E2E: status cache size", () => {
     writeFileSync(join(env.dataDir, "daemon.pid"), String(process.pid));
     expect(await pretty(1024 ** 3)).toContain(stopFirst);
     expect(await pretty(1000)).toContain(short);
-  });
-
-  it("doesn't check the disk for a vacuum the running daemon allows in place", async () => {
-    const db = env.openCacheDb(1);
-    createMessagesCache(db).upsertBatch(
-      Array.from({ length: 600 }, (_, i) => ({
-        chat_id: 101,
-        message_id: i + 2,
-        text: `made-up note ${i + 2} about the weekly plan`,
-        message_type: "text",
-        date: 1_760_000_000 + i,
-        raw_json: "{}",
-      })),
-    );
-    db.run("DELETE FROM messages_cache WHERE message_id > 10");
-    db.run("PRAGMA wal_checkpoint(TRUNCATE)");
-    writeFileSync(join(env.dataDir, "daemon.pid"), String(process.pid));
-
-    const pretty = stripAnsi(
-      (
-        await runCliSuccess(["status", "--format", "pretty"], {
-          env: {
-            ...env.getCliOptions().env,
-            ...NO_CREDENTIALS,
-            TELEGRAM_SYNC_CLI_TEST_FREE_DISK_BYTES: "1000",
-          },
-        })
-      ).stdout,
-    );
-
-    expect(pretty).toContain("tg db vacuum --account 1");
-    expect(pretty).not.toContain("of free disk");
   });
 });

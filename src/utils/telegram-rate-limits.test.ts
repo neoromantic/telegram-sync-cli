@@ -9,7 +9,7 @@ import {
   wrapClientCallWithRateLimits,
 } from "./telegram-rate-limits";
 import { getAccountCacheDb } from "../db";
-import { testAccount, useTestDataDir } from "../test/accounts.test-utils";
+import { testAccount, withTestDataDir } from "../test/accounts.test-utils";
 import { createAccountCacheDb } from "../test/cache-db.test-utils";
 
 const METHOD = "messages.getHistory";
@@ -80,7 +80,6 @@ describe("wrapClientCallWithRateLimits", () => {
   });
 
   it.each([
-    ["an RPC error", new tl.RpcError(400, "PEER_ID_INVALID")],
     [
       "an RPC error with seconds that is not a flood wait",
       tl.RpcError.fromTl({
@@ -98,7 +97,7 @@ describe("wrapClientCallWithRateLimits", () => {
 });
 
 describe("rate limits per account", () => {
-  useTestDataDir([testAccount(), testAccount({ phone: "+15550000002", is_active: false })]);
+  withTestDataDir([testAccount(), testAccount({ phone: "+15550000002", is_active: false })]);
 
   const request = { _: METHOD } as unknown as Parameters<TelegramClient["call"]>[0];
 

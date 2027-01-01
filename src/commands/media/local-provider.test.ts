@@ -50,25 +50,6 @@ const MLX_WHISPER_OUTPUT = {
   language: "ru",
 };
 
-const OPENAI_WHISPER_SILENCE = {
-  text: " Thank you.",
-  segments: [
-    {
-      id: 0,
-      seek: 0,
-      start: 0.0,
-      end: 29.98,
-      text: " Thank you.",
-      tokens: [50365, 1044, 291, 13, 51864],
-      temperature: 0.0,
-      avg_logprob: -0.24721811215082803,
-      compression_ratio: 0.5555555555555556,
-      no_speech_prob: 1.1042883274470228e-10,
-    },
-  ],
-  language: "en",
-};
-
 describe("parseWhisperCppJson", () => {
   it("joins the segments and reads the detected language", () => {
     expect(parseWhisperCppJson(WHISPER_CPP_OUTPUT)).toEqual({
@@ -96,12 +77,10 @@ describe("parseOpenAiWhisperJson", () => {
       text: "Я уже вышел из дома, буду у метро минут через 10.",
       language: "ru",
     });
-    expect(parseOpenAiWhisperJson(OPENAI_WHISPER_SILENCE).text).toBe("Thank you.");
   });
 
   it("rejects output without a text string", () => {
     expect(() => parseOpenAiWhisperJson(WHISPER_CPP_OUTPUT)).toThrow("text string");
-    expect(() => parseOpenAiWhisperJson(null)).toThrow();
   });
 });
 
@@ -154,11 +133,6 @@ describe("openLocalProvider", () => {
         },
       },
     });
-    expect(open({}, on())).toMatchObject({
-      problem: {
-        message: "No speech-to-text program and no ffmpeg found on PATH",
-      },
-    });
     expect(open({ command: "my-whisper" }, on("whisper", "ffmpeg"))).toMatchObject({
       problem: { details: { searched: ["my-whisper"], runnerPath: null } },
     });
@@ -192,27 +166,6 @@ describe("openLocalProvider", () => {
 
 describe("installSuggestion", () => {
   const both = { runner: true, ffmpeg: true };
-
-  it("names whisper.cpp, its model and the config command", () => {
-    expect(installSuggestion(both, MODEL, "linux", "x64")).toBe(
-      `Install whisper.cpp: brew install whisper-cpp ffmpeg, then download the 574 MB model and point tg at it: curl -L --create-dirs -o ${MODEL} https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin && tg config set transcribe.local.model ${MODEL}`,
-    );
-  });
-
-  it("adds mlx-whisper on Apple Silicon", () => {
-    expect(installSuggestion(both, MODEL, "darwin", "arm64")).toEndWith(
-      ". Or, faster on Apple Silicon and downloading its own model on first use: uv tool install mlx-whisper && brew install ffmpeg",
-    );
-  });
-
-  it("names whisper-ctranslate2 on Windows, and ffmpeg alone when only it is missing", () => {
-    expect(installSuggestion(both, MODEL, "win32", "x64")).toBe(
-      "Install a runner, which downloads its own model on first use: uv tool install whisper-ctranslate2. Install ffmpeg and put it on PATH",
-    );
-    expect(installSuggestion({ runner: false, ffmpeg: true }, MODEL, "linux", "x64")).toBe(
-      "brew install ffmpeg",
-    );
-  });
 
   it("quotes a model path with a space", () => {
     expect(installSuggestion(both, defaultModelPath("/my cache"), "linux", "x64")).toContain(

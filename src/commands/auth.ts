@@ -1,6 +1,6 @@
 import { stdin as input, stdout as output } from "node:process";
-import type { Interface as ReadlineInterface } from "node:readline";
 import * as readline from "node:readline/promises";
+import { Writable } from "node:stream";
 import type { TelegramClient, User } from "@mtcute/bun";
 import { defineCommand } from "citty";
 
@@ -40,7 +40,7 @@ export async function prompt(message: string, streams: PromptStreams = terminal)
 }
 
 /**
- * Prompt user for password input (hidden for privacy)
+ * Prompt user for password input without echoing it
  * Falls back to regular prompt for non-TTY environments
  */
 export async function promptPassword(message: string, streams: PromptStreams = terminal) {
@@ -48,33 +48,18 @@ export async function promptPassword(message: string, streams: PromptStreams = t
     return prompt(message, streams);
   }
 
-  const syncReadline = await import("node:readline");
-
-  const rl = syncReadline.createInterface({
+  streams.output.write(message);
+  const rl = readline.createInterface({
     input: streams.input,
-    output: streams.output,
+    output: new Writable({ write: (_chunk, _encoding, done) => done() }),
     terminal: true,
   });
-
-  let stdoutMuted = false;
-  const rlWithWrite = rl as ReadlineInterface & {
-    _writeToOutput: (stringToWrite: string) => void;
-  };
-  const originalWriteToOutput = rlWithWrite._writeToOutput;
-  rlWithWrite._writeToOutput = (stringToWrite: string) => {
-    if (!stdoutMuted) {
-      originalWriteToOutput.call(rl, stringToWrite);
-    }
-  };
-
-  return new Promise<string>((resolve) => {
-    rl.question(message, (answer) => {
-      streams.output.write("\n");
-      rl.close();
-      resolve(answer.trim());
-    });
-    stdoutMuted = true;
-  });
+  try {
+    return (await rl.question("")).trim();
+  } finally {
+    rl.close();
+    streams.output.write("\n");
+  }
 }
 
 /**
@@ -251,6 +236,14 @@ export async function loginWithQr(accountName: string | undefined, deps: AuthDep
 
   const label = accountName?.trim();
   const name = label && label.length > 0 ? label : `qr_account_${Date.now()}`;
+  const pending = accountsDb.getByPhone(`qr:${name}`);
+  if (pending) {
+    const result: LoginResult<QrLoginAccount> = {
+      success: false,
+      error: `Account ${pending.id} holds an unfinished QR login named "${name}": another tg auth login-qr is running, or an earlier one was interrupted. Wait for it to finish, or remove that account with tg accounts remove --id ${pending.id}, then try again.`,
+    };
+    return result;
+  }
   const account = accountsDb.create({
     phone: `qr:${name}`,
     name,
@@ -260,9 +253,13 @@ export async function loginWithQr(accountName: string | undefined, deps: AuthDep
   const client = await createClient(account.id);
   let loggedIn: QrLoginAccount;
   let signedIn = false;
+  const interrupt = new AbortController();
+  const onSigint = () => interrupt.abort(new Error("Aborted with Ctrl+C"));
+  process.on("SIGINT", onSigint);
 
   try {
     const user = await client.signInQr({
+      abortSignal: interrupt.signal,
       onUrlUpdated: (url: string, expires: Date) => {
         console.error(deps.renderQr(url));
         console.error(`\nExpires: ${expires.toLocaleTimeString()}`);
@@ -301,6 +298,8 @@ export async function loginWithQr(accountName: string | undefined, deps: AuthDep
     const message = err instanceof Error ? err.message : "Unknown error";
     const result: LoginResult<QrLoginAccount> = { success: false, error: message };
     return result;
+  } finally {
+    process.off("SIGINT", onSigint);
   }
 
   await activateLoggedInAccount(loggedIn.id, deps);

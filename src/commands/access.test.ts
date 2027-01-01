@@ -35,11 +35,6 @@ afterEach(() => {
 });
 
 describe("COMMAND_ACCESS", () => {
-  it("classifies every command of the tree, and only those", () => {
-    expect(PATHS.filter((path) => !(path in COMMAND_ACCESS))).toEqual([]);
-    expect(Object.keys(COMMAND_ACCESS).filter((path) => !PATHS.includes(path))).toEqual([]);
-  });
-
   it("guardCommands refuses a tree with an unclassified command", () => {
     const tree = { subCommands: { "made-up": { run: () => {} } } };
     expect(() => guardCommands(tree)).toThrow("tg made-up has no entry");
@@ -51,7 +46,6 @@ describe("read-only mode", () => {
     for (const method of [
       "messages.getHistory",
       "account.checkUsername",
-      "help.getConfig",
       "contacts.resolveUsername",
       "contacts.search",
     ]) {

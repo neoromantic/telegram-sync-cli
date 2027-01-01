@@ -23,33 +23,12 @@ const CI_VARS = [
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type Mode =
-  | "interactive"
-  | "agent"
-  | "script"
-  | "scheduled"
-  | "daemon"
-  | "app"
-  | "plugin"
-  | "server";
+  "interactive" | "agent" | "script" | "scheduled" | "daemon" | "app" | "plugin" | "server";
 export type Channel =
-  | "homebrew"
-  | "npm"
-  | "binary"
-  | "install-script"
-  | "plugin"
-  | "app"
-  | "web"
-  | "source";
+  "homebrew" | "npm" | "binary" | "install-script" | "plugin" | "app" | "web" | "source";
 /** The rule that decided, in the spec's order. `env` is `<PREFIX>_TELEMETRY`. */
 export type Reason =
-  | "no-endpoint"
-  | "do-not-track"
-  | "env"
-  | "ci"
-  | "test"
-  | "dev-version"
-  | "state"
-  | "default";
+  "no-endpoint" | "do-not-track" | "env" | "ci" | "test" | "dev-version" | "state" | "default";
 export type Env = Record<string, string | undefined>;
 
 export interface TelemetryOptions {

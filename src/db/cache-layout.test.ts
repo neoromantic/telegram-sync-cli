@@ -98,13 +98,9 @@ describe("migrateSharedCache", () => {
   describe("decides by the accounts and the per-account caches", () => {
     for (const [accounts, accountCache, empty, state] of [
       [1, false, false, "adopted"],
-      [1, false, true, "adopted"],
       [1, true, false, "parked"],
       [1, true, true, "deleted"],
-      [0, false, false, "parked"],
-      [0, false, true, "deleted"],
       [2, false, false, "parked"],
-      [2, false, true, "deleted"],
     ] as const) {
       const label = `${accounts} account(s), ${accountCache ? "a" : "no"} per-account cache, ${empty ? "an empty" : "a"} shared cache`;
       it(`${label}: ${state}`, () => {

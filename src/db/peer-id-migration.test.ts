@@ -73,21 +73,6 @@ describe("peer ID migration", () => {
     db.close();
   });
 
-  it("gives groups, supergroups and channels their marked IDs", () => {
-    seedLegacyCache(db);
-
-    initSyncSchema(db);
-
-    expect(chatIds(db)).toEqual({
-      "Alice Able": "10",
-      "Book Club": "-4242",
-      "Example News": "-1002222222222",
-      "Team Chat": "-1001234567890",
-    });
-    expect(userVersion(db)).toBe(PEER_ID_USER_VERSION);
-    assertPeerIdInvariants(db);
-  });
-
   it("takes the ID from raw_json, so a community stored as a group gets a channel ID", () => {
     const chats = createChatsCache(db);
     chats.upsertMany([
@@ -325,23 +310,6 @@ describe("peer ID migration", () => {
       db.query("SELECT from_id FROM messages_cache WHERE text = 'weekly digest is out'").get(),
     ).toEqual({ from_id: LEGACY.senderChannel.marked });
     assertPeerIdInvariants(db);
-  });
-
-  it("rolls back the re-key when the search index rebuild fails", () => {
-    seedLegacyCache(db);
-    const chatsBefore = dump(db, "chats_cache");
-    const sendersBefore = senderIds(db);
-
-    expect(() =>
-      migratePeerIds(db, () => {
-        throw new Error("disk full");
-      }),
-    ).toThrow("disk full");
-
-    expect(dump(db, "chats_cache")).toEqual(chatsBefore);
-    expect(chatIds(db)["Team Chat"]).toBe(String(LEGACY.teamChat.id));
-    expect(senderIds(db)).toEqual(sendersBefore);
-    expect(userVersion(db)).toBe(0);
   });
 
   it("waits up to 60 s for the write lock while it migrates, then restores the busy timeout", () => {

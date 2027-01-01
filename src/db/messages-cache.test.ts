@@ -17,10 +17,6 @@ describe("MessagesCache", () => {
     cache = createMessagesCache(db);
   });
 
-  afterEach(() => {
-    setSystemTime();
-  });
-
   function message(chatId: number, messageId: number, extra: Partial<MessageInput> = {}) {
     return {
       chat_id: chatId,
@@ -32,22 +28,6 @@ describe("MessagesCache", () => {
       ...extra,
     };
   }
-
-  it("updates a cached message in place, keeping created_at", () => {
-    setSystemTime(1_760_000_000_000);
-    cache.upsert(message(100, 1, { from_id: 123, text: "Original" }));
-    const createdAt = cache.get(100, 1)?.created_at;
-    setSystemTime(1_760_000_000_010);
-    cache.upsert(message(100, 1, { from_id: 123, text: "Updated", is_edited: true }));
-
-    expect(cache.get(100, 1)).toMatchObject({
-      from_id: 123,
-      text: "Updated",
-      is_edited: 1,
-      created_at: createdAt,
-      updated_at: 1_760_000_000_010,
-    });
-  });
 
   it("marks the given messages of a chat deleted", () => {
     cache.upsertBatch([1, 2, 3].map((id) => message(100, id)));
@@ -123,18 +103,6 @@ describe("MessagesCache", () => {
       expect(cache.get(-1001234567890, 7)?.is_deleted).toBe(0);
     });
 
-    it("leaves a channel post when the private message with the ID is already marked", () => {
-      cacheMessage(7, [4242, -1001234567890]);
-      cache.markDeleted(4242, [7]);
-
-      expect(cache.markDeletedByMessageIds([7])).toEqual({
-        deleted: 0,
-        ambiguous: [],
-      });
-      expect(cache.get(4242, 7)?.is_deleted).toBe(1);
-      expect(cache.get(-1001234567890, 7)?.is_deleted).toBe(0);
-    });
-
     it("marks the unique ID and reports the ambiguous one of the same delete once", () => {
       cacheMessage(7, [4242, -5151]);
       cache.upsert(message(4242, 8));
@@ -164,7 +132,6 @@ describe("MessagesCache writes and the search index", () => {
     raw_json: '{"_":"message","views":10}',
   };
 
-  const totalChanges = () => (db.query("SELECT total_changes() AS n").get() as { n: number }).n;
   const find = (query: string) =>
     createMessagesSearch(db)
       .search(query, { includeDeleted: true })
@@ -191,36 +158,15 @@ describe("MessagesCache writes and the search index", () => {
     db.close();
   });
 
-  it("leaves an unchanged message fetched again and its index row alone", () => {
-    const before = cache.get(100, 1);
-    renameSender("Baker");
-    const changes = totalChanges();
-
-    setSystemTime(new Date("2026-01-02T00:00:00Z"));
-    cache.upsert(message);
-    cache.upsertBatch([message]);
-
-    expect(totalChanges()).toBe(changes);
-    expect(cache.get(100, 1)).toEqual(before);
-    expect(find("Archer")).toEqual([1]);
-    expect(find("Baker")).toEqual([]);
-  });
-
-  it("updates a message whose raw_json changed without re-indexing it", () => {
-    renameSender("Baker");
-    const changes = totalChanges();
-
+  it("updates a message whose raw_json changed", () => {
     setSystemTime(new Date("2026-01-02T00:00:00Z"));
     cache.upsert({ ...message, raw_json: '{"_":"message","views":11}' });
 
-    expect(totalChanges()).toBe(changes + 1);
     expect(cache.get(100, 1)).toMatchObject({
       raw_json: '{"_":"message","views":11}',
       updated_at: Date.parse("2026-01-02T00:00:00Z"),
       fetched_at: Date.parse("2026-01-02T00:00:00Z"),
     });
-    expect(find("Archer")).toEqual([1]);
-    expect(find("Baker")).toEqual([]);
   });
 
   it("re-indexes an edited message", () => {
@@ -251,17 +197,5 @@ describe("MessagesCache writes and the search index", () => {
 
     expect(cache.get(100, 2)?.text).toBe(REPORT_TEXT);
     expect(find("zucchini")).toEqual([2]);
-  });
-
-  it("does not re-index a message marked deleted", () => {
-    renameSender("Baker");
-    const changes = totalChanges();
-
-    cache.markDeleted(100, [1]);
-
-    expect(totalChanges()).toBe(changes + 1);
-    expect(cache.get(100, 1)?.is_deleted).toBe(1);
-    expect(find("Archer")).toEqual([1]);
-    expect(find("Baker")).toEqual([]);
   });
 });

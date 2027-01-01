@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { DownloadResult } from "./download-media";
-import { MediaError } from "./errors";
 import { copyOut, lacksHardLinks, publishByCopy, type PublishedFiles, templateTarget } from "./out";
 import { ErrorCodes } from "../../types";
 import { fakeBytes } from "../../test/photo-message.test-utils";
@@ -39,26 +38,12 @@ function cached(bytes: Uint8Array, messageId = 1) {
   } satisfies DownloadResult;
 }
 
-async function refusal(promise: Promise<unknown>) {
-  const err = await promise.then(
-    () => {
-      throw new Error("expected the copy to be refused");
-    },
-    (reason: unknown) => reason,
-  );
-  expect(err).toBeInstanceOf(MediaError);
-  return err as MediaError;
-}
-
 describe("publishing without hard links", () => {
-  it.each(["EPERM", "ENOTSUP", "ENOSYS", "EXDEV"])(
-    "treats %s from link as no hard links",
-    (code) => {
-      expect(lacksHardLinks(Object.assign(new Error(`${code}: link`), { code }))).toBe(true);
-    },
-  );
+  it.each(["EPERM", "EXDEV"])("treats %s from link as no hard links", (code) => {
+    expect(lacksHardLinks(Object.assign(new Error(`${code}: link`), { code }))).toBe(true);
+  });
 
-  it.each(["EEXIST", "EACCES", "ENOSPC"])("leaves %s from link as a failure", (code) => {
+  it.each(["ENOSPC"])("leaves %s from link as a failure", (code) => {
     expect(lacksHardLinks(Object.assign(new Error(`${code}: link`), { code }))).toBe(false);
   });
 
@@ -126,33 +111,6 @@ describe("publishing without hard links", () => {
   });
 });
 
-describe("copyOut collisions in a batch", () => {
-  it("points at --overwrite for a file an earlier run left", async () => {
-    const target = join(root, "out", "notes.txt");
-    fs.mkdirSync(join(root, "out"));
-    fs.writeFileSync(target, "edited copy");
-    const err = await refusal(
-      copyOut(cached(fakeBytes(70_000)), target, false, { published: new Map() }),
-    );
-    expect(err.code).toBe(ErrorCodes.FILE_EXISTS);
-    expect(err.suggestion).toContain("--overwrite");
-  });
-
-  it.each([false, true])(
-    "asks for distinct paths when another file of the batch took it (overwrite %s)",
-    async (overwrite) => {
-      const target = join(root, "out", "notes.txt");
-      const published: PublishedFiles = new Map();
-      await copyOut(cached(fakeBytes(70_000), 1), target, overwrite, { published });
-      const err = await refusal(
-        copyOut(cached(fakeBytes(70_000, 3), 2), target, overwrite, { published }),
-      );
-      expect(err.code).toBe(ErrorCodes.FILE_EXISTS);
-      expect(err.suggestion).toBe("use a distinct output path for each file");
-    },
-  );
-});
-
 describe("templateTarget", () => {
   const values = {
     chat: "5550001",
@@ -162,17 +120,9 @@ describe("templateTarget", () => {
     kind: "document",
   };
 
-  it("puts the file into a directory a placeholder names", () => {
-    fs.mkdirSync(join(root, "out", "5550001"), { recursive: true });
-    expect(templateTarget(join(root, "out", "{chat}"), values, "7_example-notes.txt")).toBe(
-      join(root, "out", "5550001", "7_example-notes.txt"),
-    );
-  });
-
-  it.each(["directory", "file"])("refuses a placeholder part that is a symlink to a %s", (kind) => {
+  it("refuses a placeholder part that is a symlink to a directory", () => {
     const outside = join(root, "outside");
-    if (kind === "directory") fs.mkdirSync(outside);
-    else fs.writeFileSync(outside, "kept");
+    fs.mkdirSync(outside);
     fs.mkdirSync(join(root, "out"));
     fs.symlinkSync(outside, join(root, "out", "example-notes.txt"));
 

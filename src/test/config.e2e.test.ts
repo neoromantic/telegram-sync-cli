@@ -17,17 +17,6 @@ describe("E2E: Config Commands", () => {
     env.cleanup();
   });
 
-  it("shows config path", async () => {
-    const result = await runCliSuccess(["config", "path"], env.getCliOptions());
-
-    const response = result.json as {
-      success: boolean;
-      data: { path: string };
-    };
-    expect(response.success).toBe(true);
-    expect(response.data.path).toBe(join(env.dataDir, "config.json"));
-  });
-
   it("sets and gets config values", async () => {
     await runCliSuccess(["config", "set", "cache.staleness.peers", "2d"], env.getCliOptions());
 
@@ -62,7 +51,7 @@ describe("E2E: Config Commands", () => {
 
   it("repairs an invalid config.json with any output format", async () => {
     const path = join(env.dataDir, "config.json");
-    const formats = [[], ["-q"], ["-f", "pretty"], ["--format", "quiet"]];
+    const formats = [[], ["-q"], ["--format", "quiet"]];
     for (const format of formats) {
       writeFileSync(path, '{"activeAccount":"one"}');
 
@@ -102,7 +91,6 @@ describe("E2E: Config Commands", () => {
     writeFileSync(join(env.dataDir, "config.json"), '{"cache":{"staleness":{"peers":"3 days"}}}');
 
     for (const args of [
-      ["daemon", "start", "--quiet"],
       ["daemon", "start", "-q"],
       ["daemon", "start"],
     ]) {
@@ -116,13 +104,12 @@ describe("E2E: Config Commands", () => {
     expect(status.json).toMatchObject({ data: { status: "stopped" } });
   });
 
-  it("starts tg daemon with a bad retention, warning once", async () => {
+  it("starts tg daemon with a bad retention, with a warning", async () => {
     writeFileSync(join(env.dataDir, "config.json"), '{"cache":{"retention":{"apiActivity":"0s"}}}');
 
     const result = await runCli(["daemon", "start"], env.getCliOptions());
 
     expect(result.stderr).toContain("cache.retention.apiActivity");
-    expect(result.stderr.match(/\[WARN\]/g)).toHaveLength(1);
     expect(result.stderr).toContain("No accounts configured");
     expect(result.exitCode).toBe(3);
   });

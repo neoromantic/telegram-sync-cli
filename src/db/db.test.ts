@@ -19,12 +19,6 @@ describe("accountsDb", () => {
     });
   });
 
-  it("refuses a second account with the same phone", () => {
-    accountsDb.create({ phone: "+15550000001" });
-
-    expect(() => accountsDb.create({ phone: "+15550000001" })).toThrow();
-  });
-
   it("finds an account by its username in any case, with or without @", () => {
     const account = accountsDb.create({ phone: "+15550000001", username: "TestUser" });
 

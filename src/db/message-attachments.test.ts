@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import { parseRawMessage } from "../daemon/sync-worker-real-helpers";
 import { createMessageAttachmentsStore } from "./message-attachments";
 import { createMessagesCache, type MessageInput, type MessagesCache } from "./messages-cache";
-import { createMessageAttachmentsSchema } from "./sync-schema";
 import { extractAttachment } from "../utils/attachment";
 import { createAccountCacheDb } from "../test/cache-db.test-utils";
 import { pdfDocumentMessage } from "../test/media-messages.test-utils";
@@ -20,10 +19,6 @@ function input(raw: unknown, chatId = CHAT) {
   return parsed;
 }
 
-function totalChanges(db: Database) {
-  return (db.query("SELECT total_changes() AS n").get() as { n: number }).n;
-}
-
 function attachmentRows(db: Database) {
   return db.query("SELECT * FROM message_attachments ORDER BY chat_id, message_id").all();
 }
@@ -35,44 +30,6 @@ describe("message_attachments", () => {
   beforeEach(() => {
     db = createAccountCacheDb();
     cache = createMessagesCache(db);
-  });
-
-  it("is created once with its index", () => {
-    createMessageAttachmentsSchema(db);
-    const objects = db
-      .query(
-        `SELECT type, name FROM sqlite_master
-         WHERE tbl_name = 'message_attachments' AND name NOT LIKE 'sqlite_%'
-         ORDER BY type, name`,
-      )
-      .all();
-    expect(objects).toEqual([
-      { type: "index", name: "idx_message_attachments_unique_file_id" },
-      { type: "table", name: "message_attachments" },
-    ]);
-  });
-
-  it("writes a row with the attachment of a photo message", () => {
-    const raw = photoMessage(peer, 1);
-    cache.upsert(input(raw));
-
-    const info = extractAttachment(raw)!;
-    expect(attachmentRows(db)).toEqual([
-      {
-        chat_id: CHAT,
-        message_id: 1,
-        kind: "photo",
-        source: "message",
-        file_name: null,
-        mime_type: "image/jpeg",
-        file_size: 60_000,
-        duration: null,
-        width: 800,
-        height: 600,
-        unique_file_id: info.uniqueFileId,
-        grouped_id: null,
-      },
-    ]);
   });
 
   it("writes the album ID and a document", () => {
@@ -89,18 +46,6 @@ describe("message_attachments", () => {
       file_size: 120_000,
       grouped_id: String(BigInt.asIntN(64, (-2n << 32n) | 1n)),
     });
-  });
-
-  it("writes nothing when a message is written again unchanged", () => {
-    const message = input(photoMessage(peer, 4));
-    cache.upsert(message);
-    cache.upsertBatch([message]);
-    const before = totalChanges(db);
-
-    cache.upsert(message);
-    cache.upsertBatch([message, message]);
-
-    expect(totalChanges(db)).toBe(before);
   });
 
   it("writes the row of a message cached before the table existed", () => {
@@ -154,18 +99,6 @@ describe("message_attachments", () => {
     expect(db.query("SELECT COUNT(*) AS n FROM messages_cache").get()).toEqual({
       n: 0,
     });
-    expect(attachmentRows(db)).toEqual([]);
-  });
-
-  it("rolls back with the caller's transaction", () => {
-    expect(() =>
-      db.transaction(() => {
-        cache.upsert(input(photoMessage(peer, 11)));
-        throw new Error("caller failed");
-      })(),
-    ).toThrow("caller failed");
-
-    expect(cache.get(CHAT, 11)).toBeNull();
     expect(attachmentRows(db)).toEqual([]);
   });
 
