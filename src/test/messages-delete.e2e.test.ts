@@ -257,7 +257,7 @@ describe("E2E: messages delete", () => {
   });
 
   it("deletes in a supergroup for everyone, scoped to it", async () => {
-    const result = await remove("@teamchat", [25]);
+    const result = await remove("@teamchat", [25], ["--revoke"]);
 
     expect(result.exitCode).toBe(0);
     expect(deleteCalls(result.stderr)).toEqual([{ method: "channels.deleteMessages", id: [25] }]);
@@ -275,9 +275,21 @@ describe("E2E: messages delete", () => {
     expect(await searched("green")).toEqual([]);
   });
 
+  it("refuses a supergroup without --revoke, and deletes nothing", async () => {
+    const result = await remove("@teamchat", [25]);
+
+    expect(result.exitCode).toBe(3);
+    expect(deleteCalls(result.stderr)).toEqual([]);
+    expect(errorJson(result.stderr).error).toMatchObject({
+      code: "INVALID_ARGS",
+      suggestion: "Add --revoke to delete these messages for everyone",
+    });
+    expect(await searched("green")).toEqual([25]);
+  });
+
   it("reports what Telegram counted and hides only the messages that are gone", async () => {
     const ids = [25, FAKE_KEPT_MESSAGE];
-    const result = await remove("@teamchat", ids);
+    const result = await remove("@teamchat", ids, ["--revoke"]);
 
     expect(result.exitCode).toBe(0);
     expect((result.json as { data: DeleteMessagesResult }).data).toEqual({
@@ -296,7 +308,7 @@ describe("E2E: messages delete", () => {
   });
 
   it("refuses an ID a supergroup does not have, and deletes nothing", async () => {
-    const result = await remove("@teamchat", [25, FAKE_GONE_MESSAGE]);
+    const result = await remove("@teamchat", [25, FAKE_GONE_MESSAGE], ["--revoke"]);
 
     expect(result.exitCode).toBe(5);
     expect(deleteCalls(result.stderr)).toEqual([]);
@@ -312,7 +324,7 @@ describe("E2E: messages delete", () => {
 
   it("succeeds with the IDs unverified and the cache unchanged when the check after the delete fails", async () => {
     const ids = [25, FAKE_UNCHECKABLE_MESSAGE];
-    const result = await remove("@teamchat", ids);
+    const result = await remove("@teamchat", ids, ["--revoke"]);
 
     expect(result.exitCode).toBe(0);
     expect(deleteCalls(result.stderr)).toEqual([{ method: "channels.deleteMessages", id: ids }]);

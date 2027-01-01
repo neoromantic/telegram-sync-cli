@@ -52,7 +52,7 @@ export function resetDataDir() {
  * Run each test on the real src/db module over the test data dir, with these
  * accounts in data.db and each account's cache.db created on first use
  */
-export function useTestDataDir(seed: AccountSeed[] = [testAccount()]) {
+export function withTestDataDir(seed: AccountSeed[] = [testAccount()]) {
   beforeEach(() => {
     resetDataDir();
     seedAccounts(accountsDb, seed);

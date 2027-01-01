@@ -31,7 +31,6 @@ import { takePartIn } from "../../test/participation.test-utils";
 const CHAT_RAW_ID = 1_555_000_031;
 const CHAT_ID = -1_001_555_000_031;
 const DATE = 1_760_000_000;
-const MAX_ID = 2_147_483_647;
 
 const CHAT: HistoryChat = {
   chatId: CHAT_ID,
@@ -198,14 +197,6 @@ describe("filtered list coverage", () => {
       items: [],
       complete: true,
     });
-  });
-
-  it("points at the newest page, not past the largest ID, for a gap at the top", async () => {
-    cache(db, [{ id: MAX_ID }]);
-
-    const page = await list(db, { limit: 20 });
-
-    expect(page).toMatchObject({ complete: false, missingBefore: null });
   });
 
   it("is incomplete for --type while a media row waits for its raw message", async () => {

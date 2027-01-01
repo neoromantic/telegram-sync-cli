@@ -117,7 +117,7 @@ describe("deleteMessages", () => {
       createAccountCacheDb(),
       TEAM,
       [25, 26],
-      false,
+      true,
     ).catch((e: unknown) => e);
 
     expect(err).toBeInstanceOf(DeleteRefusedError);
@@ -131,7 +131,7 @@ describe("deleteMessages", () => {
 
   it("passes any other Telegram error on, with the hint for an unknown chat", async () => {
     await expect(
-      deleteMessages(refusing(400, "CHANNEL_INVALID"), createAccountCacheDb(), TEAM, [25], false),
+      deleteMessages(refusing(400, "CHANNEL_INVALID"), createAccountCacheDb(), TEAM, [25], true),
     ).rejects.toThrow("tg chats list --fresh");
     await expect(
       deleteMessages(refusing(500, "INTERNAL"), createAccountCacheDb(), ALICE, [12], false),

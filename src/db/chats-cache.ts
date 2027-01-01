@@ -218,13 +218,15 @@ export class ChatsCache {
         : "ORDER BY last_message_at DESC NULLS LAST";
 
     return this.db
-      .query(`
+      .query(
+        `
         SELECT * FROM chats_cache
         WHERE ($type IS NULL OR type = $type)
           ${unread ? "AND unread_count > 0" : ""}
         ${orderClause}
         LIMIT $limit OFFSET $offset
-      `)
+      `,
+      )
       .as(ChatCacheRow)
       .all({ $type: type || null, $limit: limit, $offset: offset });
   }

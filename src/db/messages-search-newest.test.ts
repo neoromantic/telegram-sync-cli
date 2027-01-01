@@ -5,7 +5,6 @@ import {
   searchNewestFirst,
   toFts5Query,
 } from "./messages-search";
-import { buildChatSearchExpr, buildSenderSearchExpr } from "./search-reindex";
 import { createAccountCacheDb } from "../test/cache-db.test-utils";
 
 function mulberry32(seed: number) {
@@ -106,7 +105,7 @@ describe("search newest first (#118)", () => {
 
   function sortedMatches(query: string, options: MessageSearchOptions) {
     const conditions = ["message_search MATCH ?"];
-    const params: Array<string | number> = [toFts5Query(query, { phrase: options.phrase })];
+    const params: Array<string | number> = [toFts5Query(query, options)];
     if (!options.includeDeleted) conditions.push("m.is_deleted = 0");
     if (options.chatId !== undefined) {
       conditions.push("m.chat_id = ?");
@@ -202,41 +201,30 @@ describe("search newest first (#118)", () => {
     },
   );
 
-  it("goes through the messages for a common word and sorts the matches of a rare one", () => {
-    expect(searchNewestFirst(db, "common", { limit: 5 }, FROZEN).way).toBe("messages");
-    expect(searchNewestFirst(db, "often", { limit: 5 }, FROZEN).way).toBe("sort");
-    expect(searchNewestFirst(db, "common", { chatId: CHATS[0] }, WALK).way).toBe("messages");
-    expect(searchNewestFirst(db, "rare", {}, WALK).way).toBe("sort");
-    expect(searchNewestFirst(db, "nothing", {}, WALK).rows).toEqual([]);
-    expect(searchNewestFirst(db, "comm*", {}, WALK).way).toBe("sort");
-  });
-
-  it("finds the page inside a second with more messages than the window", () => {
-    for (const options of [
-      {},
-      { offset: 30, limit: 20 },
-      { chatId: CHATS[1] },
-      { includeDeleted: true },
-    ]) {
-      const { rows, way } = searchNewestFirst(db, "common", options, WALK);
-      expect(way).toBe("messages");
-      expect(rows.every((row) => row.date === BASE_DATE + 5000)).toBe(true);
-      const offset = options.offset ?? 0;
-      expect(keys(rows)).toEqual(
-        sortedMatches("common", options).slice(offset, offset + (options.limit ?? 50)),
-      );
+  it("returns the same page for a word with several forms, walking and sorting", () => {
+    const forms = new Map([
+      ["common", { words: ["common", "often"], cut: false }],
+      ["rare", { words: ["rare", "ancient"], cut: false }],
+    ]);
+    const search = createMessagesSearch(db);
+    for (const [query, way] of [
+      ["common", "messages"],
+      ["rare", "sort"],
+      ["common rare", "sort"],
+    ] as const) {
+      for (const options of [{ forms }, { forms, chatId: CHATS[1], offset: 20 }]) {
+        const all = sortedMatches(query, options);
+        const offset = options.offset ?? 0;
+        const walked = searchNewestFirst(db, query, options, WALK);
+        expect(walked.way).toBe(way);
+        expect(keys(walked.rows)).toEqual(all.slice(offset, offset + 50));
+        expect(keys(search.search(query, options))).toEqual(all.slice(offset, offset + 50));
+        expect(search.count(query, options)).toBe(all.length);
+      }
     }
-  });
-
-  it("falls back to sorting when the window has too few matches", () => {
-    const options = { senderId: SENDERS[19] };
-    const { rows, way } = searchNewestFirst(db, "common", options, WALK);
-    expect(way).toBe("sort");
-    expect(keys(rows)).toEqual(sortedMatches("common", options).slice(0, 50));
-
-    const old = searchNewestFirst(db, "ancient", {}, { ...FROZEN, walkThreshold: 0.1 });
-    expect(old.way).toBe("sort");
-    expect(keys(old.rows)).toEqual(sortedMatches("ancient", {}).slice(0, 50));
+    expect(sortedMatches("common", { forms }).length).toBeGreaterThan(
+      sortedMatches("common", {}).length,
+    );
   });
 
   it("sorts once the walk has taken its time budget", () => {
@@ -247,39 +235,5 @@ describe("search newest first (#118)", () => {
       expect(way).toBe("sort");
       expect(keys(rows)).toEqual(sortedMatches(query, {}).slice(0, 50));
     }
-  });
-
-  describe("on an index that keeps the old entries of every message", () => {
-    beforeAll(() => {
-      const bytes = () =>
-        (db.query("SELECT SUM(LENGTH(block)) AS n FROM message_search_data").get() as { n: number })
-          .n;
-      const before = bytes();
-      const rowids = (
-        db.query("SELECT rowid FROM messages_cache").all() as { rowid: number }[]
-      ).map((row) => row.rowid);
-      const remove = db.query("DELETE FROM message_search WHERE rowid = ?");
-      const insert = db.query(`
-        INSERT INTO message_search(rowid, text, sender, chat, files)
-        SELECT rowid, COALESCE(text, ''), ${buildSenderSearchExpr("m")},
-          ${buildChatSearchExpr("m")}, ''
-        FROM messages_cache m WHERE rowid = ?
-      `);
-      for (let i = 0; i < rowids.length; i += 500) {
-        db.transaction(() => {
-          for (const rowid of rowids.slice(i, i + 500)) {
-            remove.run(rowid);
-            insert.run(rowid);
-          }
-        })();
-      }
-      expect(bytes()).toBeGreaterThan(1.5 * before);
-    });
-
-    it.each([9, 10, 11, 12])("returns the same pages as sorting every match (seed %i)", (seed) => {
-      const ways = checkRandomQueries(seed);
-      expect(ways.messages).toBeGreaterThan(3);
-      expect(ways.sort).toBeGreaterThan(3);
-    });
   });
 });

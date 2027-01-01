@@ -38,6 +38,16 @@ export class DeleteRefusedError extends Error {
   }
 }
 
+/** The chat deletes only for everyone and the caller did not say so */
+export class RevokeRequiredError extends Error {
+  constructor(chatId: number) {
+    super(
+      `Chat ${chatId} is a supergroup or channel: a delete there is always for everyone. Nothing was deleted.`,
+    );
+    this.name = "RevokeRequiredError";
+  }
+}
+
 /** Some IDs name no message of the chat: nothing was deleted */
 export class MessagesNotInChatError extends Error {
   readonly details: { chatId: number; missingIds: number[] };
@@ -141,7 +151,7 @@ export interface DeleteMessagesResult {
   deletedIds: number[];
   /** All IDs when Telegram could not be asked which messages are gone, else none */
   unverifiedIds: number[];
-  /** Deleted for every member; always true in a channel or supergroup */
+  /** Deleted for every member */
   forEveryone: boolean;
 }
 
@@ -157,6 +167,9 @@ export async function deleteMessages(
   revoke: boolean,
 ) {
   const request = deleteMessagesRequest(chat.inputPeer, messageIds, revoke);
+  if (request._ === "channels.deleteMessages" && !revoke) {
+    throw new RevokeRequiredError(chat.chatId);
+  }
   let affected: tl.messages.TypeAffectedMessages;
   try {
     await checkIdsInChat(client, chat, messageIds);
@@ -185,6 +198,6 @@ export async function deleteMessages(
     deletedCount: affected.ptsCount,
     deletedIds: gone ?? [],
     unverifiedIds: gone ? [] : messageIds,
-    forEveryone: request._ === "channels.deleteMessages" || revoke,
+    forEveryone: revoke,
   } satisfies DeleteMessagesResult;
 }

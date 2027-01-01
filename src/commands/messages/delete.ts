@@ -11,6 +11,7 @@ import {
   deleteMessages,
   MAX_DELETE_IDS,
   MessagesNotInChatError,
+  RevokeRequiredError,
 } from "./delete-messages";
 import {
   CHAT_ARG_DESCRIPTION,
@@ -34,7 +35,8 @@ const deleteArgs = {
   },
   revoke: {
     type: "boolean",
-    description: "Delete for everyone in a private chat or basic group, not only for this account",
+    description:
+      "Delete for everyone, not only for this account; required in a supergroup or channel, where a delete is always for everyone",
     default: false,
   },
   account: {
@@ -68,7 +70,7 @@ export const deleteMessagesCommand = defineCommand({
   meta: {
     name: "delete",
     description:
-      "Delete messages of a chat, for this account or with --revoke for everyone (always for everyone in a supergroup or channel). This cannot be undone.",
+      "Delete messages of a chat, for this account or with --revoke for everyone. A supergroup or channel always deletes for everyone, so it needs --revoke. This cannot be undone.",
   },
   args: deleteArgs,
   async run({ args, rawArgs }) {
@@ -82,6 +84,14 @@ export const deleteMessagesCommand = defineCommand({
         (await resolveHistoryChat(deps.client, args.chat, deps, { freshUsername: true }));
       success(await deleteMessages(deps.client, deps.cacheDb, chat, messageIds, args.revoke));
     } catch (err) {
+      if (err instanceof RevokeRequiredError) {
+        error(
+          ErrorCodes.INVALID_ARGS,
+          err.message,
+          undefined,
+          "Add --revoke to delete these messages for everyone",
+        );
+      }
       if (err instanceof DeleteRefusedError || err instanceof MessagesNotInChatError) {
         error(ErrorCodes.TELEGRAM_ERROR, err.message, err.details);
       }

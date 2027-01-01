@@ -150,10 +150,12 @@ export function createMessagesCache(db: Database) {
     `),
 
     get: db
-      .query(`
+      .query(
+        `
       SELECT * FROM messages_cache
       WHERE chat_id = $chat_id AND message_id = $message_id
-    `)
+    `,
+      )
       .as(MessageCacheRow),
 
     exists: db.query(`

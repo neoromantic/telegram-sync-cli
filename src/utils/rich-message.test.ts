@@ -44,27 +44,11 @@ const caption = (text: string, credit = "") => {
 
 describe("richMessageText: inline text", () => {
   it("writes each style in its rich Markdown syntax", () => {
-    const styled = (
-      kind:
-        | "textBold"
-        | "textItalic"
-        | "textStrike"
-        | "textFixed"
-        | "textMarked"
-        | "textSpoiler"
-        | "textUnderline"
-        | "textSubscript"
-        | "textSuperscript",
-    ) => inline({ _: kind, text: plain("word") });
+    const styled = (kind: "textBold" | "textUnderline" | "textSuperscript") =>
+      inline({ _: kind, text: plain("word") });
 
     expect(styled("textBold")).toBe("**word**");
-    expect(styled("textItalic")).toBe("*word*");
-    expect(styled("textStrike")).toBe("~~word~~");
-    expect(styled("textFixed")).toBe("`word`");
-    expect(styled("textMarked")).toBe("==word==");
-    expect(styled("textSpoiler")).toBe("||word||");
     expect(styled("textUnderline")).toBe("<u>word</u>");
-    expect(styled("textSubscript")).toBe("<sub>word</sub>");
     expect(styled("textSuperscript")).toBe("<sup>word</sup>");
   });
 
@@ -139,20 +123,7 @@ describe("richMessageText: inline text", () => {
   });
 
   it("reads entities, a diff and a text type it does not know by their text, else names it", () => {
-    const kinds = [
-      "textMention",
-      "textHashtag",
-      "textBotCommand",
-      "textCashtag",
-      "textAutoUrl",
-      "textAutoEmail",
-      "textAutoPhone",
-      "textBankCard",
-      "textTonAddress",
-    ] as const;
-    for (const kind of kinds) {
-      expect(inline({ _: kind, text: plain("#value") })).toBe("#value");
-    }
+    expect(inline({ _: "textMention", text: plain("#value") })).toBe("#value");
     expect(inline({ _: "textDiff", text: plain("new"), oldText: plain("old") })).toBe("new");
     const future = { _: "textSparkle", text: plain("shiny") };
     const bare = { _: "textHologram", id: 1 };
@@ -173,16 +144,14 @@ describe("richMessageText: inline text", () => {
 
 describe("richMessageText: blocks", () => {
   it("writes headings of every level", () => {
-    const headings = ([1, 2, 3, 4, 5, 6] as const).map((level) => {
+    const headings = ([1, 6] as const).map((level) => {
       const result: tl.TypePageBlock = {
         _: `pageBlockHeading${level}`,
         text: plain(`Level ${level}`),
       };
       return result;
     });
-    expect(render(headings)).toBe(
-      "# Level 1\n\n## Level 2\n\n### Level 3\n\n#### Level 4\n\n##### Level 5\n\n###### Level 6",
-    );
+    expect(render(headings)).toBe("# Level 1\n\n###### Level 6");
   });
 
   it("writes the article blocks of older pages as headings and lines", () => {

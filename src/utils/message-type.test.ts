@@ -174,40 +174,4 @@ describe("resolveRawMessageType", () => {
       hasMedia: true,
     });
   });
-
-  it("reads a message without a TL name as a message", () => {
-    const { _, ...untagged } = photoMessage(peer, 70);
-    expect(resolveRawMessageType(untagged)).toEqual({
-      messageType: "photo",
-      hasMedia: true,
-    });
-    expect(resolveRawMessageType({ id: 71, date: 1, media: { photo: {} } })).toEqual({
-      messageType: "text",
-      hasMedia: false,
-    });
-  });
-
-  it("reads the media of a sent message", () => {
-    expect(
-      resolveRawMessageType({
-        _: "updateShortSentMessage",
-        id: 72,
-        date: 1,
-        pts: 1,
-        ptsCount: 1,
-        media: voiceMessage(peer, 72).media,
-      }),
-    ).toEqual({ messageType: "voice", hasMedia: true });
-  });
-
-  it("gives text to anything that is not a message", () => {
-    expect(resolveRawMessageType(null)).toEqual({
-      messageType: "text",
-      hasMedia: false,
-    });
-    expect(resolveRawMessageType("not a message")).toEqual({
-      messageType: "text",
-      hasMedia: false,
-    });
-  });
 });

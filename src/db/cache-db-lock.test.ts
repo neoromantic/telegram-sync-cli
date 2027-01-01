@@ -52,6 +52,7 @@ const RETRY_OPEN = `
     console.log('first open: ' + err.message)
   }
   const other = new Database(process.env.LOCK_DB_PATH)
+  other.run('PRAGMA busy_timeout = 5000')
   other.run('DROP TRIGGER fail_rekey')
   other.close()
   const db = getAccountCacheDb(1)

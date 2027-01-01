@@ -164,26 +164,32 @@ export function createSyncJobsService(db: Database) {
     `),
 
     getById: db
-      .query(`
+      .query(
+        `
       SELECT * FROM sync_jobs WHERE id = $id
-    `)
+    `,
+      )
       .as(SyncJobRow),
 
     getNextPending: db
-      .query(`
+      .query(
+        `
       SELECT * FROM sync_jobs
       WHERE status = $status AND next_run_at <= $now
       ORDER BY priority ASC, created_at ASC, id ASC
       LIMIT 1
-    `)
+    `,
+      )
       .as(SyncJobRow),
 
     getPendingJobs: db
-      .query(`
+      .query(
+        `
       SELECT * FROM sync_jobs
       WHERE status = $status
       ORDER BY priority ASC, created_at ASC, id ASC
-    `)
+    `,
+      )
       .as(SyncJobRow),
 
     markRunning: db.prepare(`
@@ -238,15 +244,19 @@ export function createSyncJobsService(db: Database) {
     `),
 
     getRunningJobs: db
-      .query(`
+      .query(
+        `
       SELECT * FROM sync_jobs WHERE status = $status
-    `)
+    `,
+      )
       .as(SyncJobRow),
 
     getJobsForChat: db
-      .query(`
+      .query(
+        `
       SELECT * FROM sync_jobs WHERE chat_id = $chat_id ORDER BY created_at DESC
-    `)
+    `,
+      )
       .as(SyncJobRow),
 
     hasActiveJobForChat: db.query(`
@@ -266,12 +276,14 @@ export function createSyncJobsService(db: Database) {
     `),
 
     getFailedJobs: db
-      .query(`
+      .query(
+        `
       SELECT * FROM sync_jobs
       WHERE status = $status
       ORDER BY completed_at DESC, id DESC
       LIMIT $limit
-    `)
+    `,
+      )
       .as(SyncJobRow),
 
     countJobs: db.query(`
@@ -389,13 +401,15 @@ export function createSyncJobsService(db: Database) {
       });
       return (
         db
-          .query(`
+          .query(
+            `
             SELECT * FROM sync_jobs
             WHERE status = $status AND next_run_at <= $now
               AND job_type IN (${placeholders})
             ORDER BY priority ASC, created_at ASC, id ASC
             LIMIT 1
-          `)
+          `,
+          )
           .as(SyncJobRow)
           .get(params) ?? null
       );

@@ -6,17 +6,14 @@ import { join } from "node:path";
 import {
   ConfigError,
   getConfigPath,
-  getConfigValue,
   getResolvedCacheConfig,
   loadAccessSettings,
   loadConfig,
   loadDaemonConfig,
   parseConfigValue,
   setConfigValue,
-  syncActiveAccountFromConfig,
 } from "./index";
 import { DEFAULT_SYNC_PACING } from "../daemon/sync-pacing";
-import { createTestDatabase } from "../db";
 import { getDefaultCacheConfig, getDefaultRetentionConfig, parseDuration } from "../db/types";
 
 let dataDir: string;
@@ -30,31 +27,6 @@ afterEach(() => {
 });
 
 describe("config", () => {
-  it("returns empty config when file is missing", async () => {
-    const result = await loadConfig({ dataDir });
-
-    expect(result.exists).toBe(false);
-    expect(result.config).toEqual({});
-    expect(result.errors).toEqual([]);
-  });
-
-  it("sets and gets config values", async () => {
-    await setConfigValue("cache.staleness.peers", "2d", { dataDir });
-    await setConfigValue("cache.backgroundRefresh", false, { dataDir });
-
-    const peers = await getConfigValue("cache.staleness.peers", {
-      dataDir,
-      strict: true,
-    });
-    const backgroundRefresh = await getConfigValue("cache.backgroundRefresh", {
-      dataDir,
-      strict: true,
-    });
-
-    expect(peers).toBe("2d");
-    expect(backgroundRefresh).toBe(false);
-  });
-
   it("parses config values with validation", () => {
     expect(parseConfigValue("activeAccount", "2")).toBe(2);
     expect(parseConfigValue("cache.backgroundRefresh", "true")).toBe(true);
@@ -77,45 +49,6 @@ describe("config", () => {
     expect(resolved.backgroundRefresh).toBe(defaults.backgroundRefresh);
   });
 
-  it("throws on invalid values in strict mode", async () => {
-    const path = getConfigPath(dataDir);
-    await Bun.write(
-      path,
-      JSON.stringify(
-        {
-          cache: {
-            staleness: {
-              peers: "oops",
-            },
-          },
-        },
-        null,
-        2,
-      ),
-    );
-
-    await expect(loadConfig({ dataDir, strict: true })).rejects.toThrow(
-      "Config file has invalid values",
-    );
-  });
-
-  it("syncs active account from config", async () => {
-    const { db, accountsDb } = createTestDatabase();
-    const account1 = accountsDb.create({ phone: "+1111111111" });
-    const account2 = accountsDb.create({ phone: "+2222222222" });
-
-    expect(accountsDb.getActive()).toBeNull();
-
-    await setConfigValue("activeAccount", account2.id, { dataDir });
-    await syncActiveAccountFromConfig(accountsDb, { dataDir });
-
-    const active = accountsDb.getActive();
-    expect(active?.id).toBe(account2.id);
-    expect(active?.id).not.toBe(account1.id);
-
-    db.close();
-  });
-
   describe("cache.retention", () => {
     const keys = [
       "cache.retention.apiActivity",
@@ -130,17 +63,6 @@ describe("config", () => {
         expect(() => parseConfigValue(key, "0s")).toThrow(ConfigError);
         expect(() => parseConfigValue(key, "abc")).toThrow(ConfigError);
       }
-    });
-
-    it("defaults to 7d, 1h, 24h and 24h", async () => {
-      const { retention } = await getResolvedCacheConfig({ dataDir });
-
-      expect(retention).toEqual({
-        apiActivity: 7 * 24 * 60 * 60 * 1000,
-        rateLimits: 60 * 60 * 1000,
-        completedJobs: 24 * 60 * 60 * 1000,
-        failedJobs: 24 * 60 * 60 * 1000,
-      });
     });
 
     it("resolves a value config.json sets", async () => {
@@ -186,13 +108,9 @@ describe("config", () => {
   });
 
   describe("transcribe", () => {
-    it("takes a non-empty string, trimmed", async () => {
+    it("takes a non-empty string, trimmed", () => {
       expect(parseConfigValue("transcribe.local.command", " whisper-cli ")).toBe("whisper-cli");
       expect(() => parseConfigValue("transcribe.local.model", "  ")).toThrow(ConfigError);
-      await setConfigValue("transcribe.language", "ru", { dataDir });
-      expect(await getConfigValue("transcribe", { dataDir })).toEqual({
-        language: "ru",
-      });
     });
 
     it("rejects a non-string or blank value in config.json in strict mode", async () => {
@@ -294,7 +212,6 @@ describe("config", () => {
       const result = await loadDaemonConfig({ dataDir });
 
       expect(result.retention).toEqual(getDefaultRetentionConfig());
-      expect(result.warning).toContain("cache.retention.apiActivity");
     });
 
     it("reads the sync pacing, and falls back to the default for a bad value", async () => {

@@ -4,11 +4,11 @@ import { collectStatus } from "./status";
 import { createPidFile } from "../daemon";
 import { getAccountCacheDb } from "../db";
 import { createMessagesCache } from "../db/messages-cache";
-import { testAccount, useTestDataDir } from "../test/accounts.test-utils";
+import { testAccount, withTestDataDir } from "../test/accounts.test-utils";
 
 const noDaemon = createPidFile("/nonexistent/daemon.pid");
 
-useTestDataDir([testAccount(), testAccount({ phone: "+15550000002", is_active: false })]);
+withTestDataDir([testAccount(), testAccount({ phone: "+15550000002", is_active: false })]);
 
 beforeEach(() => {
   for (const accountId of [1, 2]) {

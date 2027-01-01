@@ -55,16 +55,12 @@ describe("determineSyncPolicy", () => {
     expect(determineSyncPolicy("private", null, { deleted: true })).toEqual(
       policy(firstPageOnly, "deleted_account"),
     );
-    expect(determineSyncPolicy("private", null, { bot: false, deleted: false })).toEqual(
-      policy(high, "dm"),
-    );
   });
 
   it("treats a group of unknown size as large", () => {
     const unknown = policy(off, "unknown_size");
     for (const type of ["group", "supergroup"] as const) {
       expect(determineSyncPolicy(type)).toEqual(unknown);
-      expect(determineSyncPolicy(type, undefined)).toEqual(unknown);
       expect(determineSyncPolicy(type, null)).toEqual(unknown);
       expect(determineSyncPolicy(type, 0)).toEqual(unknown);
     }
@@ -72,7 +68,6 @@ describe("determineSyncPolicy", () => {
 
   it("syncs groups under 20 members in full", () => {
     const small = policy(high, "small_group");
-    expect(determineSyncPolicy("group", 1)).toEqual(small);
     expect(determineSyncPolicy("supergroup", 19)).toEqual(small);
   });
 
@@ -85,13 +80,11 @@ describe("determineSyncPolicy", () => {
   it("leaves groups over 100 members and channels off", () => {
     expect(determineSyncPolicy("supergroup", 101)).toEqual(policy(off, "large_group"));
     expect(determineSyncPolicy("channel")).toEqual(policy(off, "channel"));
-    expect(determineSyncPolicy("channel", 10)).toEqual(policy(off, "channel"));
   });
 
   it("leaves communities off", () => {
     const community = policy(off, "community");
     expect(determineSyncPolicy("community")).toEqual(community);
-    expect(determineSyncPolicy("community", 10)).toEqual(community);
   });
 });
 

@@ -22,7 +22,7 @@ const results: { target: string; success: boolean; error?: string }[] = [];
 for (const { target, output } of targets) {
   process.stdout.write(`  ${target}... `);
   try {
-    await $`bun build ./src/index.ts --compile --minify --target=${target} --outfile dist/${output}`.quiet();
+    await $`bun build ./src/index.ts --compile --bytecode --format=esm --minify --target=${target} --outfile dist/${output}`.quiet();
     console.log("✓");
     results.push({ target, success: true });
   } catch (err) {
