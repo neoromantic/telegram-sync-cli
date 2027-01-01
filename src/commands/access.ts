@@ -76,6 +76,7 @@ export const COMMAND_ACCESS: Record<string, CommandAccess> = {
   "messages unread": { chatArgs: ["chat"], crossChat: true },
   "messages read": { write: true, chatArgs: ["chat"] },
   "messages edit": { write: true, chatArgs: ["chat"] },
+  "messages delete": { write: true, chatArgs: ["chat"] },
   "media download": CHAT,
   "media clean": LOCAL,
   "media transcribe": CHAT,

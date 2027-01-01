@@ -6,25 +6,25 @@
 
 ## Command Index
 
-| Command     | Notes                                                                                                                                                                           |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `auth`      | login, login-qr, logout, status                                                                                                                                                 |
-| `accounts`  | list, switch, remove, info                                                                                                                                                      |
-| `contacts`  | list, search, get (cached; supports `--fresh`)                                                                                                                                  |
-| `chats`     | list, search (cache-only), get (@username only), sync (cache-only)                                                                                                              |
-| `messages`  | list, get (cache-first, `--fresh`), search (FTS5, cache-only), wait and watch (new messages the daemon stores), unread (cache, `--fresh`), read (marks a chat read on Telegram) |
-| `send`      | send a message or one file (`--to`, `--message`, `--file`)                                                                                                                      |
-| `media`     | download (cache-first), clean                                                                                                                                                   |
-| `api`       | raw Telegram API calls                                                                                                                                                          |
-| `me`        | current user                                                                                                                                                                    |
-| `user`      | user lookup                                                                                                                                                                     |
-| `status`    | system status                                                                                                                                                                   |
-| `daemon`    | start/stop/status                                                                                                                                                               |
-| `db`        | vacuum: prune an account's cache and give its free space back to the disk; migrate: finish its background migrations                                                            |
-| `sql`       | read-only cache queries                                                                                                                                                         |
-| `telemetry` | status, on, off: [usage stats](configuration.md#usage-stats)                                                                                                                    |
-| `skill`     | install (the agent skill into `--dir`), validate: [agent skill](api-design.md#agent-skill)                                                                                      |
-| `feedback`  | send a report to the maintainer; agent status, on, off: [feedback](#feedback)                                                                                                   |
+| Command     | Notes                                                                                                                                                                                                                  |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth`      | login, login-qr, logout, status                                                                                                                                                                                        |
+| `accounts`  | list, switch, remove, info                                                                                                                                                                                             |
+| `contacts`  | list, search, get (cached; supports `--fresh`)                                                                                                                                                                         |
+| `chats`     | list, search (cache-only), get (@username only), sync (cache-only)                                                                                                                                                     |
+| `messages`  | list, get (cache-first, `--fresh`), search (FTS5, cache-only), wait and watch (new messages the daemon stores), unread (cache, `--fresh`), read (marks a chat read on Telegram), delete (deletes messages on Telegram) |
+| `send`      | send a message or one file (`--to`, `--message`, `--file`)                                                                                                                                                             |
+| `media`     | download (cache-first), clean                                                                                                                                                                                          |
+| `api`       | raw Telegram API calls                                                                                                                                                                                                 |
+| `me`        | current user                                                                                                                                                                                                           |
+| `user`      | user lookup                                                                                                                                                                                                            |
+| `status`    | system status                                                                                                                                                                                                          |
+| `daemon`    | start/stop/status                                                                                                                                                                                                      |
+| `db`        | vacuum: prune an account's cache and give its free space back to the disk; migrate: finish its background migrations                                                                                                   |
+| `sql`       | read-only cache queries                                                                                                                                                                                                |
+| `telemetry` | status, on, off: [usage stats](configuration.md#usage-stats)                                                                                                                                                           |
+| `skill`     | install (the agent skill into `--dir`), validate: [agent skill](api-design.md#agent-skill)                                                                                                                             |
+| `feedback`  | send a report to the maintainer; agent status, on, off: [feedback](#feedback)                                                                                                                                          |
 
 ## Global Flags
 
@@ -234,6 +234,7 @@ tg messages read --chat @username                  # mark the whole chat read
 tg messages read --chat @username --max-id 1200    # only up to message 1200
 tg messages edit --chat @username --id 1200 --message "New text"   # replace a sent message's text
 tg messages edit --chat me --id 1200 --markdown -m "$(cat report.md)"   # make it a rich message
+tg messages delete --chat @username --id 1200 --id 1201 --revoke   # delete for everyone
 ```
 
 `tg messages list` reads one chat, newest first. `--chat` takes the same forms as `tg send --to`:
@@ -662,8 +663,71 @@ and `messageId`, and the cached message stays as it was:
 | `CHAT_WRITE_FORBIDDEN`, `CHAT_ADMIN_REQUIRED` | no permission to edit messages in this chat             |
 | `RICH_MESSAGE_…`                              | Telegram refused the rich message, as for `tg send`     |
 
-Any other refusal by Telegram is `Failed to edit the message: <Telegram's error>`. Deleting, forwarding and
-pinning still go through `tg api`
+Any other refusal by Telegram is `Failed to edit the message: <Telegram's error>`.
+
+`tg messages delete --chat <peer> --id <id>` deletes messages of a chat. A delete cannot be
+undone. Repeat `--id` for several messages, up to 100 per call (more, or an empty list such as
+`--no-id`, is `INVALID_ARGS`; a repeated ID counts once). `--revoke` takes no value:
+`--revoke false` or `--revoke=no` is `INVALID_ARGS` (exit 3) before anything is sent;
+`--revoke=false` and `--no-revoke` leave it off. In a private chat, a basic group or Saved Messages it calls
+`messages.deleteMessages`, which deletes only for this account unless `--revoke` deletes for
+everyone. In a supergroup or channel it calls `channels.deleteMessages`, which always deletes for
+everyone. So there `--revoke` is required: without it the command deletes nothing and returns
+`INVALID_ARGS` (exit 3) with the `suggestion` to add it.
+
+The command first fetches the IDs (`messages.getMessages`, or `channels.getMessages` in a
+supergroup or channel) and deletes only if every one is a message of `--chat`.
+`messages.deleteMessages` names no chat: message IDs of private chats and basic groups are
+shared across the account, so an ID would delete whatever message has it. In a supergroup or
+channel the check keeps an ID the chat never had from being reported as deleted. Otherwise
+nothing is deleted, and the error lists the IDs in `details.missingIds` without saying which
+chat holds them:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "TELEGRAM_ERROR",
+    "message": "Chat 10 has no message 40: nothing was deleted",
+    "details": { "chatId": 10, "missingIds": [40] },
+    "retryable": false
+  }
+}
+```
+
+After Telegram confirms, the command asks Telegram which of the messages are gone and marks
+those deleted in the cache, so `tg messages list` and `tg messages search` leave them out unless
+`--includeDeleted`:
+
+```json
+{
+  "chatId": 10,
+  "messageIds": [12, 13],
+  "deletedCount": 2,
+  "deletedIds": [12, 13],
+  "unverifiedIds": [],
+  "forEveryone": true
+}
+```
+
+`messageIds` are the IDs asked for. `deletedCount` is the number Telegram reports deleted
+(`ptsCount`), which can be lower when Telegram leaves a message in place without an error; the
+command still succeeds. `deletedIds` are the IDs Telegram no longer has. If that check fails, for example
+on a flood wait, the delete has still happened and the command succeeds with `deletedIds: []`
+and every ID in `unverifiedIds`, and the cache stays as it was. `forEveryone` is `true` with
+`--revoke`, `false` without it.
+When Telegram refuses, the error is `TELEGRAM_ERROR` (exit 5) with Telegram's error name in
+`details.telegramError`, beside `chatId` and `messageIds`, and the cache stays as it was:
+
+| `details.telegramError`                | Meaning                                                             |
+| -------------------------------------- | ------------------------------------------------------------------- |
+| `MESSAGE_DELETE_FORBIDDEN`             | one of the messages can't be deleted, most likely a service message |
+| `MESSAGE_ID_INVALID`, `MSG_ID_INVALID` | one of the IDs is invalid in this chat                              |
+| `CHAT_ADMIN_REQUIRED`                  | no permission to delete these messages                              |
+| `CHANNEL_PRIVATE`                      | you are not a member of the chat                                    |
+
+Any other failure is `Failed to delete the messages: <Telegram's error>`. Forwarding and pinning
+still go through `tg api`
 ([#23](https://github.com/neoromantic/telegram-sync-cli/issues/23)).
 
 ### Media
@@ -1204,7 +1268,7 @@ TELEGRAM_SYNC_CLI_ALLOWED_CHATS=@teamchat tg chats list   # only @teamchat
 TELEGRAM_SYNC_CLI_ALLOWED_CHATS=@teamchat tg messages list --chat @alice   # CHAT_NOT_ALLOWED
 ```
 
-`readOnly` refuses `tg send`, `tg messages read`, `tg messages edit`, `tg api` methods that aren't `get…`,
+`readOnly` refuses `tg send`, `tg messages read`, `edit` and `delete`, `tg api` methods that aren't `get…`,
 `search…`, `resolve…` or `check…`, and `tg auth login`, `login-qr` and `logout` with
 `READ_ONLY`. `allowedChats` makes commands that name a chat refuse others with
 `CHAT_NOT_ALLOWED`, makes `tg chats list`, `tg chats search`, `tg messages search`, `wait`,

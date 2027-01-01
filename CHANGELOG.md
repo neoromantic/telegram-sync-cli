@@ -17,6 +17,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a daemon. Telegram's refusals (not your message, too old, same text, too long, no permission)
   are `TELEGRAM_ERROR` with the reason in `details.telegramError`. It is a write: read-only mode
   refuses it and `allowedChats` applies.
+- `tg messages delete --chat <peer> --id <id>... [--revoke]` deletes up to 100 messages of a chat
+  (the delete part of #23). In a private chat, basic group or Saved Messages it deletes for this
+  account, or for everyone with `--revoke`. A supergroup or channel always deletes for everyone, so
+  there the command refuses with `INVALID_ARGS` unless you pass `--revoke`. It first checks that
+  every ID is a message of `--chat` and refuses the whole call otherwise: `messages.deleteMessages`
+  names no chat, and a supergroup or channel would report an ID it never had as deleted. It prints
+  `chatId`, `messageIds`, `deletedCount` (as Telegram reports it), `deletedIds` (the IDs Telegram
+  no longer has after the delete), `unverifiedIds` (every ID when that check failed, else none) and
+  `forEveryone`, and marks only `deletedIds` deleted in the cache, so list and search hide them.
+  `--no-id`, or a value for `--revoke` such as `--revoke=no` (`--revoke` takes no value), is
+  `INVALID_ARGS` before anything is sent. Telegram's refusals are `TELEGRAM_ERROR` with the reason
+  in `details.telegramError`. It is a write: read-only mode refuses it and `allowedChats` applies.
 
 ## [0.19.1] - 2027-01-02
 

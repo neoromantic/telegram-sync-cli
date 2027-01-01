@@ -1,6 +1,7 @@
 import { defineCommand } from "citty";
 
 import { editMessageCommand } from "./messages/edit";
+import { deleteMessagesCommand } from "./messages/delete";
 import { getMessageCommand } from "./messages/get";
 import { listMessagesCommand } from "./messages/list";
 import { readMessagesCommand } from "./messages/read";
@@ -15,7 +16,7 @@ export const messagesCommand = defineCommand({
   meta: {
     name: "messages",
     description:
-      "Read chat history, search cached messages, wait for new ones, list unread ones, mark them read and edit a sent message",
+      "Read chat history, search cached messages, wait for new ones, list unread ones, mark them read, edit and delete messages",
   },
   subCommands: {
     list: listMessagesCommand,
@@ -26,11 +27,13 @@ export const messagesCommand = defineCommand({
     unread: unreadMessagesCommand,
     read: readMessagesCommand,
     edit: editMessageCommand,
+    delete: deleteMessagesCommand,
   },
 });
 
 export {
   editMessageCommand,
+  deleteMessagesCommand,
   getMessageCommand,
   listMessagesCommand,
   readMessagesCommand,
