@@ -5,6 +5,7 @@ import { deleteMessagesCommand } from "./messages/delete";
 import { forwardMessagesCommand } from "./messages/forward";
 import { getMessageCommand } from "./messages/get";
 import { listMessagesCommand } from "./messages/list";
+import { pinMessageCommand, unpinMessageCommand } from "./messages/pin";
 import { readMessagesCommand } from "./messages/read";
 import { searchMessagesCommand } from "./messages/search";
 import { unreadMessagesCommand } from "./messages/unread";
@@ -17,7 +18,7 @@ export const messagesCommand = defineCommand({
   meta: {
     name: "messages",
     description:
-      "Read chat history, search cached messages, wait for new ones, list unread ones, mark them read, edit, delete and forward messages",
+      "Read chat history, search cached messages, wait for new ones, list unread ones, mark them read, edit, delete, forward and pin messages",
   },
   subCommands: {
     list: listMessagesCommand,
@@ -30,6 +31,8 @@ export const messagesCommand = defineCommand({
     edit: editMessageCommand,
     delete: deleteMessagesCommand,
     forward: forwardMessagesCommand,
+    pin: pinMessageCommand,
+    unpin: unpinMessageCommand,
   },
 });
 
@@ -39,8 +42,10 @@ export {
   forwardMessagesCommand,
   getMessageCommand,
   listMessagesCommand,
+  pinMessageCommand,
   readMessagesCommand,
   searchMessagesCommand,
+  unpinMessageCommand,
   unreadMessagesCommand,
   waitMessagesCommand,
   watchMessagesCommand,

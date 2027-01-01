@@ -51,6 +51,14 @@ export const FAKE_UNCHECKABLE_MESSAGE = 28;
 /** A channel that protects its content: messages.forwardMessages refuses it */
 export const FAKE_PROTECTED_CHANNEL = 5555555555;
 
+/** A message messages.updatePinnedMessage refuses with CHAT_ADMIN_REQUIRED */
+export const FAKE_UNPINNABLE_MESSAGE = 14;
+
+/** The ID of the service message a pin in a group or supergroup returns */
+export const FAKE_PIN_SERVICE_ID = 100;
+
+export const FAKE_PIN_DATE = 1_760_003_600;
+
 /** The method Telegram answers with FLOOD_WAIT_<FAKE_FLOOD_SECONDS> */
 export const FAKE_FLOOD_METHOD = "help.getNearestDc";
 
@@ -177,6 +185,62 @@ function fakeForward(request: FakeForwardRequest) {
   };
 }
 
+interface FakePinRequest {
+  id: number;
+  peer: FakeInputPeer;
+  silent?: boolean;
+  unpin?: boolean;
+}
+
+function fakePinResponse({ id, peer, unpin }: FakePinRequest) {
+  const channel = peer._ === "inputPeerChannel";
+  const pinned = !unpin;
+  const updates: unknown[] = [
+    channel
+      ? {
+          _: "updatePinnedChannelMessages",
+          pinned,
+          channelId: peer.channelId,
+          messages: [id],
+          pts: 1,
+          ptsCount: 1,
+        }
+      : {
+          _: "updatePinnedMessages",
+          pinned,
+          peer: fakePeer(peer),
+          messages: [id],
+          pts: 1,
+          ptsCount: 1,
+        },
+  ];
+  if (pinned && (channel || peer._ === "inputPeerChat")) {
+    updates.push({
+      _: channel ? "updateNewChannelMessage" : "updateNewMessage",
+      message: {
+        _: "messageService",
+        id: FAKE_PIN_SERVICE_ID,
+        out: true,
+        peerId: fakePeer(peer),
+        fromId: { _: "peerUser", userId: FAKE_SELF_ID },
+        replyTo: { _: "messageReplyHeader", replyToMsgId: id },
+        date: FAKE_PIN_DATE,
+        action: { _: "messageActionPinMessage" },
+      },
+      pts: 2,
+      ptsCount: 1,
+    });
+  }
+  return {
+    _: "updates",
+    updates,
+    users: [],
+    chats: [],
+    date: FAKE_PIN_DATE,
+    seq: 0,
+  };
+}
+
 if (import.meta.main) {
   const { mock } = await import("bun:test");
   const { tl } = await import("@mtcute/bun");
@@ -200,6 +264,8 @@ if (import.meta.main) {
       richMessage?: { _: string; markdown?: string; html?: string };
       peer?: FakeInputPeer;
       channel?: { channelId: number };
+      silent?: boolean;
+      unpin?: boolean;
       fromPeer?: FakeInputPeer;
       toPeer?: FakeInputPeer;
       randomId?: { toString(): string }[];
@@ -335,6 +401,20 @@ if (import.meta.main) {
           throw refuse(400, "MESSAGE_ID_INVALID");
         }
         return fakeForward(forward);
+      }
+      if (request._ === "messages.updatePinnedMessage") {
+        const pin = request as FakePinRequest & { _: string };
+        console.error(
+          `${FAKE_CLIENT_CALL} ${JSON.stringify({ method: pin._, id: pin.id, silent: pin.silent, unpin: pin.unpin })}`,
+        );
+        if (pin.id === FAKE_UNPINNABLE_MESSAGE) {
+          throw tl.RpcError.fromTl({
+            _: "rpc_error",
+            errorCode: 400,
+            errorMessage: "CHAT_ADMIN_REQUIRED",
+          });
+        }
+        return fakePinResponse(pin);
       }
       if (request._ === "messages.readHistory" || request._ === "channels.readHistory") {
         console.error(

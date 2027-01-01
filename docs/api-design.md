@@ -155,6 +155,7 @@ tg send --to @username -m "Hello" --silent
 tg send --to @username -m "Reply" --reply-to 123
 tg messages edit --chat @username --id 124 -m "Fixed reply"   # replace a sent message's text
 tg messages forward --from @username --to me --id 123 --id 124   # copy into Saved Messages
+tg messages pin --chat @teamchat --id 123 --silent   # pin without notifying (unpin undoes it)
 tg send --to me --file ./report.pdf --caption "Q3"   # one file: a photo, a video or a document
 
 # Media: a message's file into the account's media cache (cache-first)

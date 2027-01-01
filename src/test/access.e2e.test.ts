@@ -148,6 +148,8 @@ describe("E2E: read-only mode and allowedChats", () => {
           "messages edit",
           "messages delete",
           "messages forward",
+          "messages pin",
+          "messages unpin",
           "auth logout",
           "auth login",
         ]),
@@ -217,6 +219,8 @@ describe("E2E: read-only mode and allowedChats", () => {
           "messages edit",
           "messages delete",
           "messages forward",
+          "messages pin",
+          "messages unpin",
           "media download",
         ]),
       );

@@ -78,6 +78,8 @@ export const COMMAND_ACCESS: Record<string, CommandAccess> = {
   "messages edit": { write: true, chatArgs: ["chat"] },
   "messages delete": { write: true, chatArgs: ["chat"] },
   "messages forward": { write: true, chatArgs: ["from", "to"] },
+  "messages pin": { write: true, chatArgs: ["chat"] },
+  "messages unpin": { write: true, chatArgs: ["chat"] },
   "media download": CHAT,
   "media clean": LOCAL,
   "media transcribe": CHAT,
