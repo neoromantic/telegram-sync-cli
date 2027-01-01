@@ -122,19 +122,140 @@ describe("buildApiRequest", () => {
     } as never);
   });
 
-  it("leaves optional fields out and strings that are no long as given", async () => {
-    expect(
-      await build("contacts.getTopPeers", {
-        correspondents: true,
-        hash: "abc",
-      }),
-    ).toEqual({
+  it("leaves optional fields out", async () => {
+    expect(await build("contacts.getTopPeers", { correspondents: true })).toEqual({
       _: "contacts.getTopPeers",
       correspondents: true,
       offset: 0,
       limit: 0,
-      hash: "abc",
+      hash: toLong(0),
     } as never);
+  });
+
+  it("types longs, bytes and chats inside objects and vectors", async () => {
+    expect(
+      await build("messages.sendMultiMedia", {
+        peer: "me",
+        replyTo: { _: "inputReplyToMessage", replyToMsgId: 7, replyToPeerId: "@alice" },
+        multiMedia: [
+          {
+            _: "inputSingleMedia",
+            randomId: "9007199254740993",
+            message: "",
+            media: {
+              _: "inputMediaDocument",
+              id: { _: "inputDocument", id: "123", accessHash: -456, fileReference: "AQID" },
+            },
+          },
+        ],
+      }),
+    ).toEqual({
+      _: "messages.sendMultiMedia",
+      peer: { _: "inputPeerSelf" },
+      replyTo: {
+        _: "inputReplyToMessage",
+        replyToMsgId: 7,
+        replyToPeerId: { _: "inputPeerUser", userId: 1001, accessHash: toLong("5555") },
+      },
+      multiMedia: [
+        {
+          _: "inputSingleMedia",
+          randomId: toLong("9007199254740993"),
+          message: "",
+          media: {
+            _: "inputMediaDocument",
+            id: {
+              _: "inputDocument",
+              id: toLong(123),
+              accessHash: toLong(-456),
+              fileReference: new Uint8Array([1, 2, 3]),
+            },
+          },
+        },
+      ],
+    } as never);
+  });
+
+  it("turns base64 of a method's own argument into bytes", async () => {
+    expect(
+      await build("upload.saveFilePart", { fileId: 1, filePart: 0, bytes: "aGVsbG8=" }),
+    ).toEqual({
+      _: "upload.saveFilePart",
+      fileId: toLong(1),
+      filePart: 0,
+      bytes: new TextEncoder().encode("hello"),
+    } as never);
+  });
+
+  it("takes back a long and bytes as tg api prints them", async () => {
+    const location = {
+      _: "inputDocumentFileLocation",
+      id: toLong("-1234567890123456789"),
+      accessHash: toLong("9007199254740993"),
+      fileReference: new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 254, 255]),
+      thumbSize: "",
+    };
+
+    expect(
+      await build("upload.getFile", {
+        location: JSON.parse(JSON.stringify(location)),
+        offset: 0,
+        limit: 4096,
+      }),
+    ).toEqual({ _: "upload.getFile", location, offset: 0, limit: 4096 } as never);
+  });
+
+  const document = { _: "inputDocumentFileLocation", id: "1", accessHash: "2", thumbSize: "" };
+
+  it.each([
+    [
+      "upload.getFile",
+      { location: { ...document, fileReference: "a b" } },
+      "location.fileReference: expected bytes",
+    ],
+    [
+      "upload.getFile",
+      { location: { ...document, fileReference: [1, 2] } },
+      "location.fileReference: expected bytes",
+    ],
+    [
+      "upload.getFile",
+      { location: { ...document, fileReference: { 0: 256 } } },
+      "location.fileReference: expected bytes",
+    ],
+    ["upload.getFile", { location: { ...document, id: "1x" } }, "location.id: expected long"],
+    [
+      "upload.getFile",
+      { location: { ...document, id: 2 ** 53 } },
+      "location.id: expected long: a 64-bit integer, as a string above 2^53",
+    ],
+    [
+      "upload.getFile",
+      { location: { ...document, id: "9223372036854775808" } },
+      "location.id: expected long",
+    ],
+    [
+      "upload.getFile",
+      { location: { _: "inputPeerSelf" } },
+      "location: expected InputFileLocation",
+    ],
+    ["messages.deleteMessages", { id: "42" }, "id: expected an array of int"],
+    ["messages.deleteMessages", { id: [1, "x"] }, "id[1]: expected int"],
+    ["messages.deleteMessages", { id: [2 ** 31] }, "id[0]: expected int"],
+    ["messages.sendMessage", { peer: "me", message: 42 }, "message: expected string"],
+    [
+      "messages.sendMessage",
+      { peer: "me", message: "Hi", silent: "true" },
+      "silent: expected Bool",
+    ],
+    [
+      "messages.sendMessage",
+      { peer: "me", message: "Hi", replyTo: 5 },
+      "replyTo: expected InputReplyTo",
+    ],
+    ["messages.sendMessage", { peer: true, message: "Hi" }, "peer: expected InputPeer: a chat or"],
+  ])("%s refuses %j", async (method, params, message) => {
+    await expect(build(method, params)).rejects.toThrow(`Invalid argument ${message}`);
   });
 
   it("sends a method the schema does not know as given", async () => {

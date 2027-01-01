@@ -23,6 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tg sql` reports a syntax error in the query as you wrote it. A query cut short, such as
   `SELECT * FROM`, said `near "LIMIT": syntax error` about the limit `tg` adds; now it says
   `incomplete input`.
+- `tg api` types arguments inside objects and vectors too. A `long` given as a string or number in
+  an object, such as `id` of `inputDocument`, was sent as 0, and `bytes` were sent broken anywhere.
+  Write `bytes` as base64; `tg api` also takes back a `long` and `bytes` as it prints them.
+- `tg api` refuses an argument of the wrong type with `INVALID_ARGS`, its path and the type it
+  takes, instead of `items.forEach is not a function` or a call Telegram can't read. An integer
+  above 2^53 written as a JSON number is refused too, because it has already lost digits: write it
+  as a string.
 
 ## [0.19.0] - 2026-12-23
 

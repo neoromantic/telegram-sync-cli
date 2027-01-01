@@ -169,7 +169,8 @@ request's peer).
 - `account-selector.test.ts` — `--account` as an ID, an @username or a label, and the errors
 - `api-request.test.ts` — `buildApiRequest`, typed by the TL schema: chats as InputPeer,
   InputUser, InputChannel and vectors of them, resolved from the cache or Telegram; longs as
-  Long; the zeros, random ID and empty offset peer of required arguments left out; unknown
+  Long and base64 as bytes, also inside objects and vectors and as `tg api` prints them; the path
+  and type in the error for a wrong value; the zeros, random ID and empty offset peer of required arguments left out; unknown
   methods as given
 - `args.test.ts` — which `tg api` flags take the next argument as their value: a method
   argument after the method, followed by a value or a negative number; not `--name=value`,
