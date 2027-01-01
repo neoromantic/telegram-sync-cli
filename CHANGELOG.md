@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The standalone binaries (Homebrew, GitHub Releases) start faster: they now carry precompiled
   bytecode, so a cached command such as `tg chats list` uses about a third of the CPU time it
   did. Each binary is about 10 MB larger. The npm package is unchanged.
+- Updated mtcute, the Telegram library, to 0.32.9, with its fixes for stalled file downloads and
+  for reconnecting after a dropped connection.
 
 ### Fixed
 
