@@ -19,7 +19,6 @@ The list is in priority order.
 - [Search media on the server, beyond the cached history](https://github.com/neoromantic/telegram-sync-cli/issues/105)
 - [Background media download in the daemon, with a disk quota](https://github.com/neoromantic/telegram-sync-cli/issues/99)
 - [Extract text from documents and images (PDF, office files, OCR)](https://github.com/neoromantic/telegram-sync-cli/issues/103)
-- [Edit, delete, forward and pin messages](https://github.com/neoromantic/telegram-sync-cli/issues/23)
 - [Semantic search over messages](https://github.com/neoromantic/telegram-sync-cli/issues/82)
 - [Search attachment names, kinds and text derived from attachments](https://github.com/neoromantic/telegram-sync-cli/issues/94)
 - [Keep earlier versions of edited messages](https://github.com/neoromantic/telegram-sync-cli/issues/96)
